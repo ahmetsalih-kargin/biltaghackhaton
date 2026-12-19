@@ -330,18 +330,41 @@ function currentLines() {
 }
 
 // ---------- Karar adımları (3–5) ----------
+const panelButtons = [...document.querySelectorAll(".steps button")];
+function showPanel(id, scroll = true) {
+  const target = panelButtons.find(b => b.dataset.panel === (["s4","s5"].includes(id) ? "s3" : id));
+  if (!target) return;
+  for (const section of document.querySelectorAll("section[id^=panel-]")) {
+    section.hidden = section.id !== "panel-"+id;
+    section.classList.toggle("active", !section.hidden);
+  }
+  for (const button of panelButtons) {
+    const active = button === target;
+    button.setAttribute("aria-expanded", String(active));
+    if (active) button.setAttribute("aria-current", "step");
+    else button.removeAttribute("aria-current");
+  }
+  if (id === "sStats") refreshStats();
+  if (scroll) {
+
+    target.focus({preventScroll:true});
+    target.closest("nav").scrollIntoView({block:"start"});
+  }
+}
+for (const button of panelButtons) button.onclick = () => showPanel(button.dataset.panel);
+for (const button of document.querySelectorAll("[data-go]")) button.onclick = () => showPanel(button.dataset.go);
+showPanel("s1", false);
+$("poimonAI").onclick = () => $("photo").click();
+
 function renderDecision() {
   const s = state.session;
   const cfg = state.config;
   if (typeof batchSync === "function") batchSync(s); // Toplu tarama sırası (batch.js) güncel kalsın
   const live = s && !state.dirty;
   $("progressAttach").hidden = !(live && s.approved_version === s.version);
-  const current = !s ? 1 : !live || !s.lines.length ? 2 : !s.rationale_outcome ? 3 : !s.approved_version ? 4 : 5;
-  document.querySelectorAll(".steps a").forEach((link, i) => {
-    if (current === i+1) link.setAttribute("aria-current", "step");
-    else link.removeAttribute("aria-current");
-    $("s"+(i+1)).parentElement.classList.toggle("active", current === i+1);
-  });
+  document.querySelector('[data-go="s3"]').disabled = !(live && s.lines.length);
+  document.querySelector('[data-go="s4"]').disabled = !(live && s.rationale_outcome);
+  for (const b of document.querySelectorAll('[data-go="s5"]')) b.hidden = !(live && s.printable);
   $("lineHint").hidden = !!s;
   $("previewEmpty").textContent = s && state.channel === "manual" ? "Elle girilen çözüm" : "Fotoğraf burada görünecek.";
   $("addLine").disabled = !s || $("lines").childElementCount >= 20;
@@ -409,6 +432,8 @@ function renderDecision() {
     : (state.dirty ? '<span class="lock-text">Satırlar değişiyor: onay yok.</span>' : "Onay yok.");
 
   // Alıştırma önerisi (A8): yalnızca onaylı K1–K3 kararında
+  $("detailApproval").textContent = $("approvalState").textContent;
+  renderScore(s, approved);
   $("exercisePanel").hidden = !(approved && cfg && cfg.cards[s.selected_card]);
   if ($("exercisePanel").hidden) state.exerciseResult = null;
   renderExercises();
@@ -506,6 +531,7 @@ async function chooseExercise(index) {
 }
 
 async function setRationale(outcome) {
+  $("quickApprove").disabled = true;
   for (const b of $("rationaleButtons").children) b.disabled = true;
   const s = state.session;
   const r = await api("POST", `/api/session/${s.session_code}/rationale`, { version: s.version, outcome });
@@ -513,11 +539,13 @@ async function setRationale(outcome) {
   handleDecisionResponse(r);
 }
 
-async function approve() {
+async function approve(quick = false) {
+  for (const b of $("rationaleButtons").children) b.disabled = true;
+  $("quickApprove").disabled = true;
   $("approveBtn").disabled = true;
   for (const b of $("cardChoices").children) b.disabled = true;
   const s = state.session;
-  const r = await api("POST", `/api/session/${s.session_code}/approve`, { version: s.version, card: state.selectedCard });
+  const r = await api("POST", `/api/session/${s.session_code}/approve`, { version: s.version, card: quick ? "NONE" : state.selectedCard, quick });
   if (s !== state.session || state.dirty) return;
   state.exerciseResult = null;
   handleDecisionResponse(r);
@@ -559,16 +587,20 @@ async function preparePrint() {
 }
 
 // ---------- Anonim eşit erişim sayacı ----------
+let statsSeq = 0;
 async function refreshStats() {
+  const seq = ++statsSeq;
   try {
     const st = await (await fetch("/api/stats")).json();
+    if (seq !== statsSeq) return;
+    renderClass(st.analysis);
     $("statDecided").textContent = st.students_with_decision;
     $("statSheets").textContent = st.personal_sheets;
     $("statByCard").textContent = `K1 ${st.by_card.K1} · K2 ${st.by_card.K2} · K3 ${st.by_card.K3} · yaprak yok ${st.by_card.NONE}`;
     $("statChannel").textContent = `fotoğraf ${st.via_photo} · elle ${st.via_manual}`;
     $("statPhotoFailed").textContent = st.photo_failed_completed_manually;
     $("statWaiting").textContent = st.photo_failed_waiting;
-  } catch { /* çevrimdışı: sayaç güncellenmez */ }
+  } catch { if (seq === statsSeq) $("classScore").textContent = "Sınıf verisi güncellenemedi."; }
 }
 
 // ---------- Görsel küçültme ----------
@@ -649,13 +681,13 @@ async function readPhoto(file) {
   $("manualText").value = "";
   const stale = () => version !== state.requestVersion;
   showBanner("");
-  $("photo").disabled = true;
+  $("poimonAI").disabled = $("photo").disabled = true;
   $("readInfo").textContent = "Görsel küçültülüyor…";
   let shrunk;
   try {
     shrunk = await shrinkToJpeg(file);
   } catch {
-    $("photo").disabled = false;
+    $("poimonAI").disabled = $("photo").disabled = false;
     if (stale()) return;
     $("readInfo").textContent = "";
     showBanner("Bu fotoğraf tarayıcıda açılamadı (biçim desteklenmiyor olabilir). Elle girişi kullanın.", "err");
@@ -663,7 +695,7 @@ async function readPhoto(file) {
     return;
   }
   if (stale()) {
-    $("photo").disabled = false;
+    $("poimonAI").disabled = $("photo").disabled = false;
     return;
   }
   setPreview(shrunk.blob);
@@ -685,7 +717,7 @@ async function readPhoto(file) {
     if (res.status === 401) { location.href = "/pin"; return; }
     data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      $("photo").disabled = false;
+      $("poimonAI").disabled = $("photo").disabled = false;
       if (stale()) return;
       $("readInfo").textContent = "";
       showBanner(`Görsel gönderilemedi (${res.status}): ${data.detail || "bilinmeyen hata"}. Elle girişle devam edin.`, "err");
@@ -693,14 +725,14 @@ async function readPhoto(file) {
       return;
     }
   } catch (err) {
-    $("photo").disabled = false;
+    $("poimonAI").disabled = $("photo").disabled = false;
     if (stale()) return;
     $("readInfo").textContent = "";
     showBanner(`Sunucuya ulaşılamadı (${err && err.message ? err.message : "ağ hatası"}). Elle girişle devam edin.`, "err");
     $("manualBox").open = true;
     return;
   }
-  $("photo").disabled = false;
+  $("poimonAI").disabled = $("photo").disabled = false;
 
   // Geç gelen eski yanıt: öğretmen bu arada düzenleme yaptıysa ekrandaki veriyi EZME.
   if (stale()) return;
@@ -731,7 +763,10 @@ async function readPhoto(file) {
   state.channel = "photo";
   renderLines(data.status === "ok" ? data.lines || [] : []);
   timingOnRead();
-  if (data.status === "ok" && data.lines?.length) await saveLines();
+  if (data.status === "ok" && data.lines?.length) {
+    await saveLines();
+    if (!stale() && !$("panel-s1").hidden) showPanel("s2");
+  }
   else renderDecision();
 }
 
@@ -768,7 +803,9 @@ $("manualBtn").addEventListener("click", async () => {
   state.channel = "manual";
   renderLines(lines);
   $("readInfo").textContent = "Elle girildi.";
+  const current = state.session.session_code;
   await saveLines();
+  if (state.session?.session_code === current && !$("panel-s1").hidden) showPanel("s2");
 });
 
 $("addLine").addEventListener("click", () => { addLineInput().focus(); linesChanged(); });
@@ -780,6 +817,7 @@ $("unreadable").addEventListener("click", () => {
   $("readInfo").textContent = "Okunamadı olarak işaretlendi. Öğrencinin sözlü anlatımını elle girin.";
   $("manualBox").open = true;
   $("manualText").value = "";
+  showPanel("s1");
   $("manualText").focus();
 });
 
@@ -788,7 +826,8 @@ $("previewImg").addEventListener("click", () => togglePreviewSize());
 $("previewImg").addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === " ") { e.preventDefault(); togglePreviewSize(); }
 });
-$("approveBtn").addEventListener("click", approve);
+$("approveBtn").addEventListener("click", () => approve());
+$("quickApprove").onclick = () => approve(true);
 $("proposeBtn").addEventListener("click", proposeExercises);
 $("defaultExerciseBtn").addEventListener("click", () => chooseExercise(null));
 $("printBtn").addEventListener("click", preparePrint);
@@ -806,6 +845,7 @@ for (const id of ["sessionCode", "question"]) {
 $("reset").addEventListener("click", () => resetScreen());
 
 async function resetScreen() {
+  showPanel("s1");
   bumpVersion();
   const previous = state.session;
   clearSolution();
@@ -956,7 +996,7 @@ async function updateHealth() {
     try { const rc = await fetch("/api/config"); if (rc.ok) { state.config = await rc.json(); renderDecision(); } } catch { /* sonraki turda */ }
   }
   if (!h.vlm_configured) {
-    pill.textContent = "Gemini anahtarı yok · elle giriş";
+    pill.textContent = "Görsel okuma kapalı";
     pill.className = "pill off";
     setNetBand("warn", `Görsel okuma kapalı (anahtar yok). ${OFFLINE_OK_TEXT}`);
   } else if (h.internet === false) {
@@ -964,7 +1004,7 @@ async function updateHealth() {
     pill.className = "pill off";
     setNetBand("warn", `İnternet yok: görsel okuma ve YZ alıştırma önerisi kapalı (çevrimdışı soru havuzu kullanılır). ${OFFLINE_OK_TEXT}`);
   } else {
-    pill.textContent = `Görsel okuma hazır · ${h.model}`;
+    pill.textContent = "Görsel okuma hazır";
     pill.className = "pill ok";
     setNetBand(null);
   }

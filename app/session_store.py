@@ -12,7 +12,7 @@ import time
 import uuid
 from dataclasses import asdict, dataclass, field
 
-from app import cards_data, engine_bridge
+from app import cards_data, engine_bridge, scoring
 
 SESSION_CODE_RE = re.compile(r"^[A-Z][0-9]{2}$")
 MAX_SESSIONS = 300
@@ -67,6 +67,7 @@ class Session:
         pattern = self.diagnosis.get("pattern", "BELIRSIZ")
         data["teacher_question"] = cards_data.teacher_question_for(pattern)
         data["printable"] = self.printable
+        data["score"] = scoring.evaluate(self)
         return data
 
 
@@ -205,7 +206,7 @@ def set_rationale(code: str, version: int, outcome: str) -> dict:
         return s.public()  # Anlık görüntü kilit İÇİNDE alınır
 
 
-def approve(code: str, version: int, card: str) -> dict:
+def approve(code: str, version: int, card: str, quick: bool = False) -> dict:
     if card not in cards_data.CARD_CHOICES:
         raise Invalid("Kart K1, K2, K3 veya NONE olmalı.")
     with _lock:
@@ -213,7 +214,13 @@ def approve(code: str, version: int, card: str) -> dict:
         _require_current(s, version, "Onay")
         if not s.lines:
             raise Invalid("Onaylanacak satır yok.")
-        if s.rationale_outcome is None:
+        score = scoring.evaluate(s)
+        if quick:
+            if card != "NONE" or s.rationale_outcome or s.approved_version is not None:
+                raise Invalid("Hızlı onay yalnızca gerekçesiz, onaysız puanlar için geçerli.")
+            if score["points"] is None:
+                raise Invalid("Puanlanabilir soru yok. Satırları kontrol edin.")
+        elif s.rationale_outcome is None:
             raise Invalid("Önce öğrencinin gerekçesini kaydedin.")
         if card in cards_data.CARDS and s.rationale_outcome != "confirmed_misconception":
             raise Invalid("Gerekçe 'aynı kuralı tekrarladı' değilken kişisel çalışma yaprağı seçilemez.")
@@ -222,6 +229,7 @@ def approve(code: str, version: int, card: str) -> dict:
         s.approved_version = s.version
         s.selected_card = card
         _decisions[s.session_code] = {
+            "score": score,
             "card": card,
             "input_channel": s.input_channel,
             "photo_failed": s.photo_status in PHOTO_FAILED,
@@ -310,6 +318,7 @@ def stats() -> dict:
         by_card = {k: sum(1 for d in decided if d["card"] == k) for k in cards_data.CARD_CHOICES}
         return {
             "students_with_decision": len(decided),
+            "analysis": scoring.summarize([d["score"] for d in decided]),
             "personal_sheets": by_card["K1"] + by_card["K2"] + by_card["K3"],
             "by_card": by_card,
             "via_photo": sum(1 for d in decided if d["input_channel"] == "photo"),

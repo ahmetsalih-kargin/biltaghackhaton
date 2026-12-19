@@ -6,6 +6,12 @@
 
 **İlke:** Model satırları okur, kurallar (`fractions.Fraction`) hesaplar, öğretmen onaylar.
 
+## Hızlı değerlendirme
+
+**Çözüm → Kontrol → Sonuçlar** yolunda öğretmen satırları kontrol edip gerekçe seçmeden **Hızlı onayla** düğmesini kullanabilir. Belirsiz, eksik, desteklenmeyen ve seçili soruyla uyuşmayan sonuçlar puan dışıdır. Yalnızca DOGRU ve K1–K3 sonuçları sayılır. Örneğin 8 doğru, 2 yanlış, 2 belirsiz için puan 80/100 olur. Puanlanabilir soru yoksa puan verilmez. Hata türleri olası örüntülerdir. Kişisel yaprak için detaylı inceleme ve gerekçe doğrulaması gerekir.
+
+**Sınıf analizi** aynı sunucudaki geçici kodların son onaylı puanlarının aritmetik ortalamasını gösterir. Her öğrenci için farklı kod kullanın. Kod tekrar kullanılırsa önceki kararı değiştirir. Tarama listesinin kendi ortalaması ayrıca gösterilir. Puanlar öğrenci ismi içermez. Farklı sınıfları aynı oturumda karıştırmayın.
+
 ## Mimari
 
 ```mermaid
@@ -15,7 +21,9 @@ flowchart LR
     C --> D["İzinli karakter filtresi<br/>(kenar notu satıra girmez)"]
     D --> E["2 · Yan yana denetim<br/>düzenleme → sürüm +1, onay düşer"]
     E --> F["Kural motoru (Fraction)<br/>K1 / K2 / K3 / Doğru / Belirsiz"]
-    F --> G["3 · Sözlü gerekçe<br/>(4 hazır düğme)"]
+    F --> Q["3 · Sonuçlar ve taslak puan"]
+    Q --> S["Hızlı onay ve sınıf analizi"]
+    Q --> G["İsteğe bağlı sözlü gerekçe"]
     G --> H["4 · Öğretmen onayı<br/>(eski sürüm → 409)"]
     H --> I["Üret → Doğrula<br/>Gemini önerir, kurallar eler,<br/>cevabı Fraction hesaplar"]
     I --> J["5 · A4 kesir şeritli yaprak<br/>+ öğretmen anahtarı + tahta modu"]
@@ -76,7 +84,7 @@ Sunucu dizüstünde çalıştığı için **internet kesildiğinde dizüstündek
 | `POST /api/session` | `{session_code: "A07", question_expr}` ile oturum açar (kod: harf + 2 rakam; isim yazılamaz). |
 | `PUT /api/session/{code}/lines` | Satırları kaydeder: **sürüm +1, gerekçe/kart/onay düşer**, teşhis yeniden hesaplanır. |
 | `POST /api/session/{code}/rationale` | `{version, outcome}` — eski sürümse **409**. |
-| `POST /api/session/{code}/approve` | `{version, card}` — eski sürümse **409**; gerekçe "aynı kuralı tekrarladı" değilse K1–K3 seçilemez. |
+| `POST /api/session/{code}/approve` | `{version, card, quick}` · Hızlı onay için `quick=true` ve `card="NONE"` gönderilir. Eski sürüm 409 döndürür. K1–K3 için doğrulanmış gerekçe gerekir. |
 | `GET /api/session/{code}/print?version=N` | Güncel ve onaylı sürüm değilse **409** (yazdırma kilidi). |
 | `DELETE /api/session/{code}`, `POST /api/reset` | Oturum kapatma / demo sıfırlama (yalnızca bellek). |
 | `POST /api/session/{code}/exercises` | **Üret → Doğrula:** `{version}` — onaylı K1–K3 kararında Gemini alıştırma önerir; kurallar doğrular (kat payda, sade kesir, ≤12, kart hedefi, nötr metin, bağlam-sayı uyumu, öğrencinin kendi sorusu değil); cevabı Fraction hesaplar. Anahtar/kota/bağlantı yoksa `question_bank.json` veya kurallardan deterministik üretim. Model çalışırken satır değiştiyse öneriler atılır (409). |

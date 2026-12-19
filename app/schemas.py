@@ -36,6 +36,7 @@ class RationaleUpdate(BaseModel):
 
 
 class Approval(BaseModel):
+    quick: bool = False
     version: int
     card: str
 

@@ -20,7 +20,6 @@
     <div class="top-actions">
       <button type="button" class="secondary" id="progressOpen">Öğrenci gelişimi</button>
       <details id="pinBox" hidden><summary>Telefon PIN’i</summary><span id="pinLabel" hidden></span></details>
-      <span id="health" class="pill" role="status">Bağlantı kontrol ediliyor…</span>
       <a href="/results" target="_blank" class="top-link" rel="noopener">Sonuç özeti</a>
       <button id="resetDemo" hidden type="button" class="secondary">Demoyu sıfırla</button>
     </div>
@@ -37,24 +36,18 @@
       <div>
         <p class="eyebrow">5. sınıf / Matematik / Kesirler</p>
         <h2>Her öğrenciye kendi kâğıdında destek.</h2>
-        <p>Çözümü okuyun, satırı kontrol edin, öğrencinin gerekçesini sorun. Son söz sizde: onay vermeden çalışma yaprağı basılmaz.</p>
-      </div>
-      <div class="serit-kompozisyon" role="img" aria-label="Bir yarım, iki çeyreğe eşittir">
-        <div class="yarim"><span></span><span></span></div>
-        <div class="ceyrek"><span></span><span></span><span></span><span></span></div>
       </div>
     </section>
 
     <nav class="steps" aria-label="Çalışma adımları">
-      <a href="#s1"><svg class="ikon kucuk" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h2l2-3h6l2 3h2q3 0 3 3v8q0 3-3 3H5q-3 0-3-3V9q0-3 3-3Z"/><circle cx="12" cy="13" r="4"/></svg>Çözüm</a>
-      <a href="#s2"><svg class="ikon kucuk" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5q0-2 2-2h3M16 3h3q2 0 2 2v3M21 16v3q0 2-2 2h-3M8 21H5q-2 0-2-2v-3M7 10h10M7 14h6"/></svg>Kontrol</a>
-      <a href="#s3"><svg class="ikon kucuk" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3H7Q2 3 2 8v5q0 5 5 5v4l5-4h5q5 0 5-5V8q0-5-5-5Z"/><path d="M10 8a2 2 0 1 1 3 1.7q-1 .6-1 1.6M12 14h.01"/></svg>Gerekçe</a>
-      <a href="#s4"><svg class="ikon kucuk" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m7.5 12 3 3 6-6"/></svg>Karar</a>
-      <a href="#s5"><svg class="ikon kucuk" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="6" rx="1.5"/><rect x="2" y="14" width="20" height="6" rx="1.5"/><path d="M12 4v6M7 14v6M12 14v6M17 14v6"/></svg>Yaprak</a>
+      <button type="button" data-panel="s1" aria-controls="panel-s1"><svg class="ikon kucuk" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h2l2-3h6l2 3h2q3 0 3 3v8q0 3-3 3H5q-3 0-3-3V9q0-3 3-3Z"/><circle cx="12" cy="13" r="4"/></svg>Çözüm</button>
+      <button type="button" data-panel="s2" aria-controls="panel-s2"><svg class="ikon kucuk" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5q0-2 2-2h3M16 3h3q2 0 2 2v3M21 16v3q0 2-2 2h-3M8 21H5q-2 0-2-2v-3M7 10h10M7 14h6"/></svg>Kontrol</button>
+      <button type="button" data-panel="s3" aria-controls="panel-s3"><svg class="ikon kucuk" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3H7Q2 3 2 8v5q0 5 5 5v4l5-4h5q5 0 5-5V8q0-5-5-5Z"/><path d="M10 8a2 2 0 1 1 3 1.7q-1 .6-1 1.6M12 14h.01"/></svg>Sonuçlar</button>
+      <button type="button" data-panel="sStats" aria-controls="panel-sStats"><svg class="ikon kucuk" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m8 10V4m8 16v-7"/></svg>Sınıf analizi</button>
     </nav>
 
     <!-- Adım 1: Çözümü al -->
-    <section class="card" aria-labelledby="s1">
+    <section class="card" id="panel-s1" aria-labelledby="s1">
       <h2 id="s1"><span class="step">1</span> Çözümü al</h2>
       <p class="lead">Öğrenci kodunu ve soruyu seçin, sonra fotoğraf çekin ya da işlemi elle girin.</p>
 
@@ -74,11 +67,14 @@
 
       <div class="fractions" aria-label="Seçili sorunun kesir şeritleri"></div>
 
-      <label class="file-btn">
-        <svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h2l2-3h6l2 3h2q3 0 3 3v8q0 3-3 3H5q-3 0-3-3V9q0-3 3-3Z"/><circle cx="12" cy="13" r="4"/></svg>
-        Fotoğraf çek
-        <input id="photo" aria-label="Fotoğraf çek veya seç" type="file" accept="image/*" capture="environment">
-      </label>
+      <div class="reader-status">
+        <button type="button" id="poimonAI" aria-label="Poimon AI ile fotoğraf çek veya seç">
+          <svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h2l2-3h6l2 3h2q3 0 3 3v8q0 3-3 3H5q-3 0-3-3V9q0-3 3-3Z"/><circle cx="12" cy="13" r="4"/></svg>
+          Poimon AI <span>Fotoğraf çek veya seç</span>
+        </button>
+        <input id="photo" hidden type="file" accept="image/*" capture="environment">
+        <span id="health" class="pill" role="status">Bağlantı kontrol ediliyor…</span>
+      </div>
       <p class="hint">Görsel Gemini’ye gönderilir. Yalnızca isimsiz, kurmaca işlemleri çekin; öğrencinin adı kadraja girmesin.</p>
       <p id="imgInfo" class="muted"></p>
 
@@ -110,7 +106,7 @@
     </section>
 
     <!-- Adım 2: Satırı kontrol et -->
-    <section class="card" aria-labelledby="s2">
+    <section class="card" id="panel-s2" aria-labelledby="s2" hidden>
       <h2 id="s2"><span class="step">2</span> Satırı kontrol et</h2>
       <p class="lead">Fotoğraftaki işlemle karşılaştırın. Fark varsa satırı düzeltin.</p>
       <nav id="batchNav" class="batch-nav" aria-label="Toplu tarama sırasında gezinme" hidden>
@@ -138,11 +134,20 @@
           <p class="surum">Sürüm <strong id="versionLabel">—</strong> <span id="saveState"></span></p>
         </div>
       </div>
+      <button class="next-panel secondary" type="button" data-go="s3">Sonuçları gör →</button>
     </section>
 
     <!-- Adım 3: Gerekçeyi sor -->
-    <section class="card" aria-labelledby="s3">
-      <h2 id="s3"><span class="step">3</span> Gerekçeyi sor</h2>
+    <section class="card" id="panel-s3" aria-labelledby="s3" hidden>
+      <h2 id="s3"><span class="step">3</span> Sonuçlar</h2>
+      <div id="paperScore" aria-live="polite"></div>
+      <div class="row">
+        <button type="button" id="quickApprove" class="onay" disabled>Hızlı onayla</button>
+        <button type="button" id="progressAttach" class="secondary" hidden>Gelişime kaydet</button>
+        <button type="button" id="quickNext" class="secondary" hidden>Sıradaki kâğıt →</button>
+        <button type="button" id="openSheet" data-go="s5" hidden>Yaprağa geç</button>
+      </div>
+      <p aria-live="polite" id="approvalState" class="muted"></p>
       <p class="durum-etiketi">İlk değerlendirme</p>
       <p><strong id="patternLabel">—</strong> <span id="engineTag"></span></p>
       <p id="patternReason" class="muted"></p>
@@ -151,20 +156,25 @@
         <p id="questionHintText"></p>
         <button id="questionFixBtn" type="button" class="secondary" hidden></button>
       </div>
+      <details id="detailMode">
+        <summary>Detaylı incele · gerekçe ve çalışma yaprağı</summary>
+        <p class="hint">Gerekçe isteğe bağlıdır. Kişisel yaprak için yanılgıyı doğrulayın. Yeni gerekçe önceki onayı kaldırır.</p>
       <blockquote id="teacherQuestion" class="quote"></blockquote>
       <p class="hint">Öğrencinin cevabını dinleyin ve en yakın gerekçeyi seçin. Tek cevapla kesin etiket verilmez.</p>
       <div id="rationaleButtons" class="choice-row"></div>
+      <button class="next-panel secondary" type="button" data-go="s4">Karara geç →</button>
+      </details>
     </section>
 
     <!-- Adım 4: Karar ver -->
-    <section class="card" aria-labelledby="s4">
-      <h2 id="s4"><span class="step">4</span> Kararı onayla</h2>
+    <section class="card" id="panel-s4" aria-labelledby="s4" hidden>
+      <h2 id="s4">Detaylı karar</h2>
       <p class="lead">Uygun çalışma yaprağını seçin. Satır değişirse onay düşer.</p>
       <div id="cardChoices" class="choice-row"></div>
       <p class="hint" id="cardHint"></p>
       <button id="approveBtn" type="button" class="onay" disabled>Onayla</button>
-      <p aria-live="polite" id="approvalState" class="muted">Onay yok.</p>
-      <button type="button" class="secondary" id="progressAttach" hidden>Gelişime kaydet · isteğe bağlı</button>
+      <p id="detailApproval" class="muted"></p>
+      <button type="button" class="secondary" data-go="s3">Sonuçlara dön</button>
 
       <div id="exercisePanel" class="exercise-panel" hidden>
         <h3>Bu öğrenciye alıştırma öner</h3>
@@ -174,11 +184,12 @@
         <ol id="exerciseList" class="exercise-list"></ol>
         <button id="defaultExerciseBtn" type="button" class="ghost" hidden>Yapraktaki varsayılan soruyu kullan</button>
       </div>
+      <button class="next-panel secondary" type="button" data-go="s5">Çalışma yaprağına geç →</button>
     </section>
 
     <!-- Adım 5: Çalışma yaprağı -->
-    <section class="card" aria-labelledby="s5">
-      <h2 id="s5"><span class="step">5</span> Etkinliği aç</h2>
+    <section class="card" id="panel-s5" aria-labelledby="s5" hidden>
+      <h2 id="s5">Etkinliği aç</h2>
       <p class="lead">Onaylı sürümün A4 çalışma yaprağı, öğretmen anahtarı ve tahta modu.</p>
       <div class="row">
         <button id="printBtn" type="button" disabled>
@@ -190,18 +201,20 @@
     </section>
 
     <!-- Anonim eşit erişim sayacı (yalnızca sayılar, isim yok) -->
-    <section class="card" aria-labelledby="sStats">
-      <h2 id="sStats">Oturum özeti</h2>
+    <section class="card" id="panel-sStats" aria-labelledby="sStats" hidden>
+      <h2 id="sStats">Sınıf analizi</h2>
+      <div id="classScore" aria-live="polite"></div>
+      <div id="batchScores"></div>
+      <h3>Oturum özeti</h3>
       <p class="lead">Anonim sayılar. İsim veya çözüm içeriği tutulmaz.</p>
       <dl class="stats">
-        <div><dt>Karar verilen öğrenci</dt><dd id="statDecided">0</dd></div>
+        <div><dt>Onaylanan kâğıt</dt><dd id="statDecided">0</dd></div>
         <div><dt>Kişisel çalışma yaprağı</dt><dd id="statSheets">0</dd></div>
         <div><dt>Kart dağılımı</dt><dd id="statByCard">—</dd></div>
         <div><dt>Giriş yolu</dt><dd id="statChannel">—</dd></div>
         <div><dt>Fotoğrafı okunamadı, elle tamamlandı</dt><dd id="statPhotoFailed">0</dd></div>
         <div><dt>Fotoğrafı okunamadı, karar bekliyor</dt><dd id="statWaiting">0</dd></div>
       </dl>
-    </section>
 
     <!-- A9: Süre ölçüm modu (benchmark sırasında) -->
     <details id="timingBox" class="card timing">
@@ -220,9 +233,11 @@
       <p id="timingSummary" class="muted"></p>
     </details>
 
+    </section>
     <button id="reset" type="button" class="ghost">Ekranı temizle</button>
   </main>
 
+  <script src="/static/scores.js"></script>
   <script src="/static/app.js"></script>
   <script src="/static/batch.js"></script>
   <dialog id="progress" aria-labelledby="pgTitle" translate="no">

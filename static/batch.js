@@ -53,6 +53,7 @@ function batchPatternText(s) {
 }
 
 function renderBatch() {
+  if (!$("panel-sStats").hidden) renderBatchScores();
   const list = $("batchList");
   list.replaceChildren();
   const done = batch.items.filter((it) => it.state !== "waiting" && it.state !== "reading").length;
@@ -230,7 +231,7 @@ async function batchOpen(i) {
   batch.current = i;
   renderDecision();
   renderBatchNav();
-  $("s2").scrollIntoView({ behavior: "smooth", block: "start" });
+  showPanel("s2");
 }
 
 // app.js her karar çizildiğinde çağırır: onay/düzenleme sıradaki kayda ve gezinme çubuğuna yansısın.
@@ -255,6 +256,7 @@ $("batchPrev").addEventListener("click", () => {
   for (let i = batch.current - 1; i >= 0; i--) if (batch.items[i].session) { batchOpen(i); return; }
 });
 $("batchBack").addEventListener("click", () => {
+  showPanel("s1");
   $("batchBox").open = true;
   $("batchBox").scrollIntoView({ behavior: "smooth", block: "start" });
 });

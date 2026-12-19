@@ -256,7 +256,7 @@ def set_rationale(code: str, body: RationaleUpdate):
 
 @app.post("/api/session/{code}/approve")
 def approve(code: str, body: Approval):
-    result = _session_call(session_store.approve, code, body.version, body.card)
+    result = _session_call(session_store.approve, code, body.version, body.card, body.quick)
     if isinstance(result, dict):
         log.info("approve session=%s version=%d card=%s", result["session_code"], result["version"], result["selected_card"])
     return result

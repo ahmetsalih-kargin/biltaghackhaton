@@ -96,31 +96,31 @@ code { font-family: ui-monospace, Consolas, monospace; background: var(--mor-aci
 /* ---------- Düzen ---------- */
 main { width: min(1160px, 92%); margin: 24px auto 48px; display: grid; gap: 20px; }
 main > * { min-width: 0; }
-.studio main { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: start; }
+.studio main { grid-template-columns: minmax(0,1fr); max-width: 1020px; }
 .hero, .steps, .timing, [aria-labelledby=sStats], [aria-labelledby=s5], #reset { grid-column: 1 / -1; }
 
-/* Karşılama: marka şerit kompozisyonu (1/2 ve 1/4) */
-.hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); gap: 28px; align-items: center;
-  padding: 32px 36px; border-radius: 24px; background: var(--beyaz); border: 1px solid var(--cizgi); }
+.hero { padding: 4px 2px; }
 .eyebrow { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--mor); }
-.hero h2 { font-size: 32px; margin: 8px 0 8px; letter-spacing: -.02em; }
-.hero p { margin: 0; color: var(--soluk); max-width: 520px; }
-.serit-kompozisyon { display: grid; gap: 8px; padding: 22px; border-radius: 20px; background: var(--mor-acik); }
-.serit-kompozisyon div { display: grid; gap: 8px; }
-.serit-kompozisyon .yarim { grid-template-columns: 1fr 1fr; }
-.serit-kompozisyon .ceyrek { grid-template-columns: repeat(4, 1fr); }
-.serit-kompozisyon span { height: 30px; border-radius: 7px; background: var(--leylak); }
-.serit-kompozisyon .yarim span:first-child { background: var(--mor); }
-.serit-kompozisyon .ceyrek span:nth-child(1) { background: var(--yesil); }
-.serit-kompozisyon .ceyrek span:nth-child(2) { background: var(--nane); }
-
-/* Adım gezintisi */
-.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-.steps a { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 8px;
+.hero h2 { font-size: 28px; margin: 5px 0 0; letter-spacing: -.02em; }
+.hero p { margin: 0; color: var(--soluk); max-width: 76ch; }
+.reader-status { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; margin:16px 0 10px; }
+#poimonAI { background:var(--mor); min-height:54px; font-size:18px; flex-wrap:wrap; gap:6px 10px; }
+#poimonAI:enabled:hover {background:#3930ae}
+#poimonAI span { font-size:14px; font-weight:500; padding-left:12px; border-left:1px solid #ffffff80; }
+#poimonAI:disabled { background:var(--pasif); }
+.reader-status .pill { font-size:13px; padding:5px 10px; gap:6px; }
+button.next-panel { margin-top:18px; }
+@media (max-width:600px) {
+  #poimonAI,button.next-panel {width:100%}
+  #poimonAI span {width:100%; border:0; padding:0}
+  .reader-status {justify-content:center}
+}
+.steps { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; }
+.steps button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 8px;
   border-radius: var(--radius); background: var(--beyaz); border: 1px solid var(--cizgi); color: var(--soluk);
   font-weight: 700; font-size: 15px; text-decoration: none; }
-.steps a:hover { color: var(--mor); border-color: var(--mor-cizgi); }
-.steps a[aria-current] { color: var(--beyaz); background: var(--mor); border-color: var(--mor); }
+.steps button:enabled:hover { background:var(--mor-acik); color: var(--mor); border-color: var(--mor-cizgi); }
+.steps button[aria-current], .steps button[aria-current]:enabled:hover { color: var(--beyaz); background: var(--mor); border-color: var(--mor); }
 
 /* Kartlar */
 .card { background: var(--beyaz); border: 1px solid var(--cizgi); border-radius: 20px; padding: 24px; }
@@ -295,19 +295,21 @@ h2.section { font-size: 20px; margin: 12px 0 0; }
 /* ---------- Duyarlı ---------- */
 @media (max-width: 960px) {
   .studio main { grid-template-columns: minmax(0, 1fr); }
-  .hero { grid-template-columns: 1fr; }
   .stats { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 600px) {
   .top { padding: 10px 4%; gap: 8px; }
   .brand .alt { display: none; }
   .top-actions { width: 100%; justify-content: flex-start; gap: 8px; }
-  #health { order: 5; width: 100%; justify-content: center; }
   main { margin: 16px auto 40px; gap: 14px; }
-  .hero { padding: 22px 20px; border-radius: 20px; }
-  .hero h2 { font-size: 26px; }
-  .steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
-  .steps a { flex-direction: column; gap: 2px; font-size: 12px; min-height: 56px; padding: 6px 2px; }
+  .hero h2 { display:none; }
+  .studio main { gap:12px; margin-top:12px; }
+  .studio .top-actions { display:grid; grid-template-columns:1fr 1fr; }
+  .studio .top-actions > * { text-align:center; justify-content:center; font-size:13px; padding:4px; }
+  .studio #pinBox summary { font-size:13px; }
+  .studio [aria-labelledby=s1] .lead { display:none; }
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .steps button { flex-direction: column; gap: 2px; font-size: 12px; min-height: 56px; padding: 6px 2px; }
   .card { padding: 18px; border-radius: 18px; }
   .card h2 { font-size: 20px; }
   [aria-labelledby=s1] .row { grid-template-columns: 1fr; }
@@ -316,5 +318,17 @@ h2.section { font-size: 20px; margin: 12px 0 0; }
   #pinLabel { right: auto; left: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  button, .file-btn, .steps a, .choice { transition: background-color .15s, border-color .15s, color .15s; }
+  button, .file-btn, .steps button, .choice { transition: background-color .15s, border-color .15s, color .15s; }
+}
+.scoreGrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:18px 0 10px; }
+.scoreGrid div { background:var(--kagit); padding:16px; border-radius:14px; font-size:14px; font-weight:600; }
+.scoreGrid div:first-child { background:var(--mor); color:white; }
+.scoreGrid strong { display:block; font-size:clamp(21px,3vw,29px); line-height:1.3; margin-bottom:5px; }
+.scoreBar { display:grid; grid-template-columns:1.6fr 1fr 36px; gap:14px; align-items:center; margin:14px 0; font-size:14px; }
+.scoreBar progress { width:100%; accent-color:var(--mor); }
+button.batchScore { margin-bottom:6px; width:100%; justify-content:flex-start; text-align:left; }
+@media(max-width:650px) {
+  .scoreGrid { grid-template-columns:1fr 1fr; }
+  .scoreGrid div { padding:12px; }
+  .scoreBar { grid-template-columns:1.7fr 1fr 24px; gap:6px; }
 }

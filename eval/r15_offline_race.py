@@ -102,6 +102,8 @@ def run():
                         p.click("#manualBox summary")
                     p.fill("#manualText", "1/2 + 1/4 = 1/4 + 1/4 = 2/4")
                     p.dblclick("#manualBtn")
+                    p.click('#panel-s2 [data-go="s3"]')
+                    p.click("#detailMode summary")
                     p.wait_for_selector("#rationaleButtons button:enabled")
                     check("K2" in p.inner_text("#patternLabel"), "K2")
 
@@ -124,10 +126,11 @@ def run():
                 check(read.value.json()["status"] == "unavailable", "offline read")
                 p.wait_for_selector("#manualBox[open]")
                 wait(lambda: counts["POST /api/session"] == 1)
-                p.wait_for_function("window.kk.state.session?.photo_status === 'unavailable'")
+                wait(lambda: p.evaluate("window.kk.state.session?.photo_status === 'unavailable'"))
                 start_count = counts["POST /api/session"]
                 manual()
                 p.dblclick("#rationaleButtons button")
+                p.click('[data-go="s4"]')
                 p.dblclick("#approveBtn")
                 with p.expect_response(lambda r: r.url.endswith("/exercises")) as proposals:
                     p.dblclick("#proposeBtn")
@@ -135,6 +138,7 @@ def run():
                 check(result["source"] == "offline" and result["valid_count"] > 0, "offline pool")
                 p.click("#exerciseList button")
                 p.wait_for_selector("#exerciseList .chosen")
+                p.click('#panel-s4 [data-go="s5"]')
                 with p.expect_popup() as popup:
                     p.click("#printBtn")
                 sheet = popup.value
@@ -149,13 +153,17 @@ def run():
                 print("offline", report["offline"], double, flush=True)
 
                 delay.set()
-                with p.expect_response(lambda r: r.url.endswith("/exercises")) as late:
+                p.click('[data-panel="s3"]')
+                p.click('[data-go="s4"]')
+                with p.expect_response(lambda r: r.url.endswith("/exercises"), timeout=18000) as late:
                     p.click("#proposeBtn")
                     wait(exercise_started.is_set)
+                    p.click('[data-panel="s2"]')
                     with p.expect_response(lambda r: r.url.endswith("/lines")) as saved:
                         p.fill("#lines input", "1/2 + 1/4 = 3/4")
                         check(p.is_disabled("#printBtn"), "immediate lock")
                     check(saved.value.ok, "new version")
+                    p.click('#panel-s2 [data-go="s3"]')
                     p.locator("#patternLabel").filter(has_text="Doğru").wait_for()
                     exercise_release.set()
                 current = session("R51")
@@ -194,6 +202,7 @@ def run():
                       and before["version"] == after["version"] and after["input_channel"] == "manual"
                       and "K2" in p.inner_text("#patternLabel"), "late photo")
                 report["late_photo"] = dict(manual_preserved=True, fake_calls=counts["fake_model"])
+                p.click('[data-panel="s1"]')
                 context.set_offline(True)
                 p.locator("#health").filter(has_text="Sunucuya ulaşılamıyor").wait_for()
                 context.set_offline(False)

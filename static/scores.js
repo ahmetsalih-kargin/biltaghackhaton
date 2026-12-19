@@ -1,0 +1,93 @@
+"use strict";
+
+function metrics(host, fields) {
+  const grid = document.createElement("div");
+  grid.className = "scoreGrid";
+  for (const [name, value] of fields) {
+    const cell = document.createElement("div");
+    const number = document.createElement("strong");
+    number.textContent = value;
+    cell.append(number, name);
+    grid.append(cell);
+  }
+  host.replaceChildren(grid);
+}
+
+function scoreNote(host, text) {
+  const p = document.createElement("p");
+  p.className = "hint";
+  p.textContent = text;
+  host.append(p);
+}
+
+function renderScore(s, approved) {
+  const host = $("paperScore");
+  const score = !state.dirty && s?.score;
+  if (host.dataset.paper !== s?.paper_id) {
+    $("detailMode").open = false;
+    host.dataset.paper = s?.paper_id || "";
+  }
+  $("detailMode").hidden = !score || !s.lines.length;
+  $("quickApprove").hidden = !!approved || !!s?.rationale_outcome;
+  $("quickApprove").disabled = score?.points == null || !!approved || !!s?.rationale_outcome;
+  $("openSheet").hidden = !approved || !s.printable;
+  const next = typeof batchNextIndex === "function" && approved ? batchNextIndex(batch.current) : -1;
+  $("quickNext").hidden = next < 0 || batch.current < 0 || batch.items[batch.current]?.code !== s?.session_code;
+  $("quickNext").onclick = () => batchOpen(next);
+  if (!score || !s.lines.length) {
+    host.textContent = state.dirty ? "Güncel satırlar kaydediliyor…" : "Önce bir çözüm girin.";
+    return;
+  }
+  metrics(host, [[s.session_code + (approved ? " · Onaylı" : " · Taslak"),score.points == null ? "—" : score.points + "/100"],
+    ["Doğru",score.correct],["Yanlış",score.wrong],["Puan dışı",score.excluded]]);
+  scoreNote(host, score.mismatch ? "Seçili soru işlemle uyuşmuyor. Puan için önce soruyu düzeltin." :
+    score.points == null ? "Puanlanabilir soru yok. Satırları kontrol edin." :
+    "Doğru sayısı / puanlanan soru sayısı × 100. Belirsiz ve kapsam dışı sorular hesaba katılmaz.");
+  if (s.rejected_line_count) scoreNote(host, s.rejected_line_count+" satır filtrelendi. Onaylamadan önce kontrol edin.");
+  if (!approved && s.rationale_outcome) $("detailMode").open = true;
+}
+
+function renderClass(a) {
+  const host = $("classScore");
+  if (!a) { host.textContent = "Puan verisi yok."; return; }
+  metrics(host, [["Ortalama",a.average == null ? "—" : a.average.toLocaleString("tr-TR")+"/100"],
+    ["Puanlı kâğıt",a.graded],["Doğru / yanlış",a.correct+" / "+a.wrong],["Puan dışı soru",a.excluded]]);
+  scoreNote(host,"Her geçici kodun son onaylı kararı sayılır. Puanlı kâğıtlar eşit ağırlıklıdır. "+a.review+" kâğıtta puan dışı soru var.");
+  const sorted = Object.entries(a.patterns).sort((x,y)=>y[1]-x[1]);
+  for (const [key,count] of sorted) {
+    const row = document.createElement("div");
+    row.className = "scoreBar";
+    const title = key+" · "+(state.config?.cards[key]?.teacher_label || "");
+    const bar = document.createElement("progress");
+    bar.max = Math.max(1,a.wrong);
+    bar.value = count;
+    bar.setAttribute("aria-label",title);
+    row.append(title,bar,String(count));
+    host.append(row);
+  }
+  scoreNote(host,"Çubuklar yanlış sorulardaki olası hata türlerini gösterir. Kesin tanı için öğrenci gerekçesini inceleyin.");
+  renderBatchScores();
+}
+
+function renderBatchScores() {
+  const host = $("batchScores");
+  host.replaceChildren();
+  if (!batch.items.length) return;
+  const heading = document.createElement("h3");
+  heading.textContent = "Mevcut tarama · "+batch.items.length+" kâğıt";
+  host.append(heading);
+  const points = batch.items.filter(batchApproved).map(it=>it.session.score?.points).filter(Number.isFinite);
+  const avg = points.length ? (points.reduce((x,y)=>x+y,0)/points.length).toLocaleString("tr-TR",{maximumFractionDigits:1}) : "—";
+  scoreNote(host,"Onaylı ortalama "+avg+" · "+points.length+" puanlı kâğıt. Taslaklar ortalamaya dahil edilmez.");
+  batch.items.forEach((it,i)=>{
+    const row = document.createElement("button");
+    row.className = "secondary batchScore";
+    row.type = "button";
+    const score = it.session?.score;
+    row.disabled = !it.session;
+    row.textContent = (it.code || "Sayfa "+(i+1))+" · "+(score ? (batchApproved(it) ? "Onaylı" : "Taslak")+" · "+
+      (score.points == null ? "Puan yok" : score.points+"/100")+" · "+score.correct+" doğru · "+score.wrong+" yanlış · "+score.excluded+" dışarıda" : BATCH_STATUS[it.state]);
+    row.onclick = () => batchOpen(i);
+    host.append(row);
+  });
+}
