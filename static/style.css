@@ -161,6 +161,22 @@ button.onay:disabled { background: var(--pasif); color: var(--murekkep); }
 .file-btn input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .file-btn:focus-within { outline: 3px solid var(--murekkep); outline-offset: 3px; }
 .file-btn:has(:disabled) { color: var(--murekkep); background: var(--pasif); }
+/* Toplu tarama (deneme) */
+.file-btn.secondary-file { background: var(--mor-acik); color: var(--mor); min-height: 48px; font-size: 16px; margin-top: 8px; }
+.file-btn.secondary-file:hover { background: var(--mor-cizgi); }
+.batch-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.batch-list { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; max-height: 420px; overflow-y: auto; }
+.batch-list:empty { display: none; }
+.batch-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 12px;
+  border: 1px solid var(--cizgi); border-left: 5px solid var(--cizgi); border-radius: 12px; background: #FFFFFF; }
+.batch-list li strong { font-size: 14px; color: var(--murekkep); overflow-wrap: anywhere; }
+.batch-list li > span:not(.batch-actions) { grid-column: 1; font-size: 13px; color: var(--soluk); }
+.batch-list .batch-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 6px; }
+.batch-list .batch-actions button { min-height: 40px; padding: 6px 14px; font-size: 14px; }
+.batch-list li.batch-ok { border-left-color: var(--mor); }
+.batch-list li.batch-reading { border-left-color: var(--leylak); }
+.batch-list li.batch-unreadable, .batch-list li.batch-quota, .batch-list li.batch-error,
+.batch-list li.batch-unavailable, .batch-list li.batch-not_configured { border-left-color: var(--hata-metin); }
 
 .hint, .muted { font-size: 14px; line-height: 1.5; color: var(--soluk); margin: 8px 0; }
 .hint:empty, .muted:empty { display: none; }
@@ -184,7 +200,12 @@ summary { cursor: pointer; font-weight: 700; color: var(--mor); min-height: 44px
 .preview { margin: 0; min-height: 150px; display: grid; place-items: center; overflow: hidden; border-radius: 16px;
   border: 1.5px dashed var(--mor-cizgi);
   background: repeating-linear-gradient(transparent 0 27px, #5143DB14 27px 28px), var(--kagit); }
-.preview img { display: block; max-width: 100%; max-height: 340px; object-fit: contain; }
+.preview img { display: block; max-width: 100%; max-height: 340px; object-fit: contain; cursor: zoom-in; }
+/* Çok sorulu sayfa / tarama: satırları görselle karşılaştırmak için tam boyut */
+.preview.buyuk { overflow: auto; max-height: 80vh; place-items: start center; }
+.preview.buyuk img { max-height: none; cursor: zoom-out; }
+.preview-hint { font-size: 13px; color: var(--soluk); margin: 6px 0 0; text-align: center; }
+.preview-hint[hidden] { display: none; }
 .preview figcaption { padding: 8px 16px; border-radius: 10px; background: var(--beyaz); color: var(--soluk); font-size: 14px; }
 .lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: satir; }
 .lines li { display: flex; gap: 8px; align-items: center; counter-increment: satir; }

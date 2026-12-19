@@ -1,0 +1,169 @@
+// Toplu tarama (deneme) — sahibi: Ahmet. Yol haritası: demo/YOL_HARITASI.md §1.
+// Okulun tarayıcısının kaydettiği sayfalar sırayla okunur ve bir inceleme sırası oluşur.
+// Karar OTOMATİK DEĞİLDİR: öğretmen her kâğıdı açıp mevcut akışla (karşılaştırma, gerekçe, onay) onaylar.
+// Sunucuda yeni uç nokta yok; app.js'teki küçültme, üstveri silme, okuma ve oturum işlevleri kullanılır.
+"use strict";
+
+const batch = { items: [], running: false, stop: false };
+const BATCH_MAX = 40;          // T01–T40
+const BATCH_GAP_MS = 5500;     // Sunucudaki dakikada 12 model çağrısı sınırının altında kalır
+
+const BATCH_STATUS = {
+  waiting: "bekliyor", reading: "okunuyor", ok: "okundu", unreadable: "okunamadı — elle girin",
+  quota: "kota doldu — tekrar okuyun", unavailable: "okuma kullanılamıyor — elle girin",
+  not_configured: "anahtar yok — elle girin", error: "hata",
+};
+
+function batchCode(i) { return "T" + String(i + 1).padStart(2, "0"); }
+
+function batchPatternText(s) {
+  if (!s || !s.lines || !s.lines.length) return "";
+  const p = s.diagnosis.pattern;
+  const word = p === "DOGRU" ? "Doğru" : p === "BELIRSIZ" ? "Belirsiz" : p;
+  const n = (s.items || []).length;
+  return n > 1 ? `${word} (${n} soru)` : word;
+}
+
+function renderBatch() {
+  const list = $("batchList");
+  list.replaceChildren();
+  const done = batch.items.filter((it) => it.state !== "waiting" && it.state !== "reading").length;
+  const approved = batch.items.filter((it) => it.session && it.session.approved_version !== null
+    && it.session.approved_version === it.session.version).length;
+  $("batchInfo").textContent = batch.items.length
+    ? `${done}/${batch.items.length} sayfa işlendi · ${approved} karar onaylandı` + (batch.running ? " · okuma sürüyor…" : "")
+    : "";
+  $("batchStop").hidden = !batch.running;
+  $("batchFiles").disabled = batch.running;
+  batch.items.forEach((it, i) => {
+    const li = document.createElement("li");
+    li.className = "batch-" + it.state;
+    const head = document.createElement("strong");
+    head.textContent = `${it.code} · ${it.name}`;
+    const info = document.createElement("span");
+    const s = it.session;
+    const isApproved = s && s.approved_version !== null && s.approved_version === s.version;
+    info.textContent = [BATCH_STATUS[it.state] || it.state, batchPatternText(s),
+      isApproved ? `onaylandı (${s.selected_card === "NONE" ? "yaprak yok" : s.selected_card})` : "",
+      it.error || ""].filter(Boolean).join(" · ");
+    const actions = document.createElement("span");
+    actions.className = "batch-actions";
+    if (it.session) {
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "secondary";
+      open.textContent = "Aç";
+      open.setAttribute("aria-label", `${it.code} kâğıdını aç`);
+      open.addEventListener("click", () => batchOpen(i));
+      actions.append(open);
+    }
+    if (!batch.running && ["quota", "error", "unavailable"].includes(it.state) && it.blob) {
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "ghost";
+      retry.textContent = "Tekrar oku";
+      retry.addEventListener("click", () => batchRun([i]));
+      actions.append(retry);
+    }
+    li.append(head, info, actions);
+    list.append(li);
+  });
+}
+
+async function batchReadOne(it, question) {
+  it.state = "reading";
+  it.error = "";
+  renderBatch();
+  if (!it.blob) {
+    const shrunk = await shrinkToJpeg(it.file);   // tarayıcıda küçültme + üstveri silme (app.js)
+    it.blob = shrunk.blob;
+    it.file = null;                               // özgün taramayı bellekte tutma
+  }
+  const res = await fetchRetry("/api/read?request_version=0", {
+    method: "POST", headers: { "Content-Type": "image/jpeg", "X-KK-Client": "1" }, body: it.blob,
+  });
+  if (res.status === 401) { location.href = "/pin"; throw new Error("PIN gerekli"); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+  const s = await api("POST", "/api/session", { session_code: it.code, question_expr: question, photo_status: data.status });
+  if (!s.ok) throw new Error(s.data.detail || "oturum açılamadı");
+  it.session = s.data;
+  if (data.status === "ok" && data.lines && data.lines.length) {
+    const r = await api("PUT", `/api/session/${it.code}/lines`,
+      { lines: data.lines, input_channel: "photo", version: s.data.version });
+    if (!r.ok) throw new Error(r.data.detail || "satırlar kaydedilemedi");
+    it.session = r.data;
+  }
+  it.state = data.status in BATCH_STATUS ? data.status : "error";
+}
+
+async function batchRun(indexes) {
+  if (batch.running) return;
+  batch.running = true;
+  batch.stop = false;
+  const question = $("question").value;
+  renderBatch();
+  for (let k = 0; k < indexes.length && !batch.stop; k++) {
+    const it = batch.items[indexes[k]];
+    const t0 = performance.now();
+    try {
+      await batchReadOne(it, question);
+    } catch (err) {
+      it.state = "error";
+      it.error = err && err.message ? err.message : "bilinmeyen hata";
+    }
+    renderBatch();
+    const wait = BATCH_GAP_MS - (performance.now() - t0);
+    if (k < indexes.length - 1 && wait > 0 && !batch.stop) await new Promise((r) => setTimeout(r, wait));
+  }
+  batch.running = false;
+  renderBatch();
+}
+
+function batchStart(fileList) {
+  if (batch.running) return;
+  const files = [...fileList].filter((f) => /^image\/(jpeg|png)$/.test(f.type)).slice(0, BATCH_MAX);
+  if (!files.length) { showBanner("JPEG veya PNG sayfa seçin.", "err"); return; }
+  if (fileList.length > BATCH_MAX) showBanner(`Bir seferde en fazla ${BATCH_MAX} sayfa; ilk ${BATCH_MAX} sayfa alındı.`);
+  batch.items = files.map((f, i) => ({ file: f, blob: null, name: f.name, code: batchCode(i), state: "waiting", session: null }));
+  batchRun(batch.items.map((_, i) => i));
+}
+
+// Kâğıdı ana akışta aç: satırlar, önizleme ve karar adımları sunucudaki güncel oturumdan gelir.
+async function batchOpen(i) {
+  const it = batch.items[i];
+  const r = await api("GET", `/api/session/${it.code}`);
+  if (!r.ok) { showBanner(r.data.detail || "Oturum bulunamadı (süresi dolmuş olabilir).", "err"); return; }
+  bumpVersion();
+  clearSolution();
+  $("manualText").value = "";
+  showBanner("");
+  $("sessionCode").value = it.code;
+  $("question").value = r.data.question_expr;
+  drawFractions();
+  state.session = r.data;
+  state.sessionKey = `${it.code}|${r.data.question_expr}`;
+  state.channel = r.data.input_channel || "photo";
+  state.selectedCard = null;
+  setPreview(it.blob);
+  $("imgInfo").textContent = `${it.code} · ${it.name} (toplu tarama)`;
+  renderLines(r.data.lines || []);
+  $("readInfo").textContent = it.state === "ok" ? "Toplu taramadan açıldı. Satırları görselle karşılaştırın."
+    : `Toplu tarama: ${BATCH_STATUS[it.state] || it.state}.`;
+  if (it.state !== "ok") $("manualBox").open = true;
+  renderDecision();
+  $("s2").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// app.js her karar çizildiğinde çağırır: onay/düzenleme sıradaki kayda yansısın.
+function batchSync(s) {
+  const it = s && batch.items.find((x) => x.code === s.session_code);
+  if (it && it.session !== s) { it.session = s; renderBatch(); }
+}
+
+$("batchFiles").addEventListener("change", (e) => {
+  const files = e.target.files;
+  if (files && files.length) batchStart(files);
+  e.target.value = "";
+});
+$("batchStop").addEventListener("click", () => { batch.stop = true; $("batchInfo").textContent += " · durduruluyor…"; });

@@ -43,7 +43,7 @@
 | **M6 — Kanıt ve sınır** | Rabia | `/results` sekmesi: 30 kâğıt tablosu (adet + oran), süreler, "henüz ölçülmedi" olanlar dürüstçe. |
 | **M7 — Çevrimdışı** | Ahmet | **Dizüstünde** Wi-Fi'yi kapat → sarı bant → elle giriş → onay → yaprak yine çalışır. (Hotspot telefondaysa telefon–dizüstü bağlantısı da kopar; bu gösteri dizüstünde yapılır.) |
 | **M8 — Öğretmen görüşü** | Rabia | Yalnızca gerçekten yapıldıysa. |
-| **M9 — Yol haritası** | Rabia | Konudan bağımsız katmanlar + konuya özel doğrulayıcı; pilot ve maliyet. |
+| **M9 — Yol haritası** | Rabia | Konudan bağımsız katmanlar + konuya özel doğrulayıcı; pilot ve maliyet. Okulun tarayıcısıyla toplu tarama (hız değil, görüntü kalitesi ve telefonsuz erişim gerekçesiyle): [`YOL_HARITASI.md`](YOL_HARITASI.md). |
 
 **Kısa sürede çekirdek:** M1 → M3 → M5 (+ M6).
 

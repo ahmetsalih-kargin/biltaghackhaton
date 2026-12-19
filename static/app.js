@@ -44,9 +44,19 @@ function showBanner(text, kind = "warn") {
   b.append(msg, close);
 }
 
+// Önizlemeye dokununca tam boyut / küçük: çok sorulu sayfalarda satırlar görselle karşılaştırılabilsin.
+function togglePreviewSize(force) {
+  const fig = $("previewImg").closest(".preview");
+  const big = fig.classList.toggle("buyuk", force);
+  $("previewImg").setAttribute("aria-expanded", String(big));
+  $("previewHint").textContent = big ? "Küçültmek için görsele dokunun." : "Büyütmek için görsele dokunun.";
+}
+
 function setPreview(blob) {
   if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
   state.previewUrl = blob ? URL.createObjectURL(blob) : null;
+  togglePreviewSize(false);
+  $("previewHint").hidden = !blob;
   $("previewImg").hidden = !blob;
   $("previewEmpty").hidden = !!blob;
   if (blob) $("previewImg").src = state.previewUrl;
@@ -317,6 +327,7 @@ function currentLines() {
 function renderDecision() {
   const s = state.session;
   const cfg = state.config;
+  if (typeof batchSync === "function") batchSync(s); // Toplu tarama sırası (batch.js) güncel kalsın
   const live = s && !state.dirty;
   const current = !s ? 1 : !live || !s.lines.length ? 2 : !s.rationale_outcome ? 3 : !s.approved_version ? 4 : 5;
   document.querySelectorAll(".steps a").forEach((link, i) => {
@@ -763,6 +774,10 @@ $("unreadable").addEventListener("click", () => {
 });
 
 $("questionFixBtn").addEventListener("click", (e) => switchQuestion(e.currentTarget.dataset.value));
+$("previewImg").addEventListener("click", () => togglePreviewSize());
+$("previewImg").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); togglePreviewSize(); }
+});
 $("approveBtn").addEventListener("click", approve);
 $("proposeBtn").addEventListener("click", proposeExercises);
 $("defaultExerciseBtn").addEventListener("click", () => chooseExercise(null));

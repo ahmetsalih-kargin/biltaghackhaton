@@ -86,6 +86,21 @@
         <textarea id="manualText" aria-label="İşlem satırları" rows="4" placeholder="3/4 + 1/2 = 4/6"></textarea>
         <button id="manualBtn" type="button">Satırları aktar</button>
       </details>
+      <details id="batchBox">
+        <summary><svg class="ikon kucuk" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10M18 15v6M15 18h6"/></svg>Toplu tarama (deneme)</summary>
+        <p class="hint">Okulun tarayıcısının kaydettiği JPEG/PNG sayfaları birlikte seçin. Sayfalar sırayla okunur (dakikada en fazla 12) ve
+          tarama sırasına göre geçici kod alır (T01, T02…). Her kâğıdı açıp satırları görselle karşılaştırın ve kararı tek tek verin.
+          Görseller yalnızca bu sayfanın belleğinde tutulur; <strong>tarayıcının bilgisayara kaydettiği dosyaları işiniz bitince silin.</strong></p>
+        <label class="file-btn secondary-file">
+          <input id="batchFiles" type="file" accept="image/jpeg,image/png" multiple aria-label="Taranmış sayfaları seç">
+          Taranmış sayfaları seç
+        </label>
+        <div class="batch-bar">
+          <p id="batchInfo" class="muted" aria-live="polite"></p>
+          <button id="batchStop" type="button" class="ghost" hidden>Durdur</button>
+        </div>
+        <ol id="batchList" class="batch-list" aria-label="İnceleme sırası"></ol>
+      </details>
     </section>
 
     <!-- Adım 2: Satırı kontrol et -->
@@ -93,10 +108,13 @@
       <h2 id="s2"><span class="step">2</span> Satırı kontrol et</h2>
       <p class="lead">Fotoğraftaki işlemle karşılaştırın. Fark varsa satırı düzeltin.</p>
       <div class="compare">
-        <figure class="preview">
-          <img id="previewImg" alt="Çözüm fotoğrafının önizlemesi" hidden>
-          <figcaption id="previewEmpty">Fotoğraf burada görünecek.</figcaption>
-        </figure>
+        <div class="preview-wrap">
+          <figure class="preview">
+            <img id="previewImg" alt="Çözüm fotoğrafının önizlemesi" role="button" tabindex="0" aria-expanded="false" hidden>
+            <figcaption id="previewEmpty">Fotoğraf burada görünecek.</figcaption>
+          </figure>
+          <p id="previewHint" class="preview-hint" hidden>Büyütmek için görsele dokunun.</p>
+        </div>
         <div>
           <p id="lineHint" class="hint">Fotoğraf çekin ya da işlemi elle girin. Okunan satırları burada düzeltebilirsiniz.</p>
           <ol id="lines" class="lines"></ol>
@@ -193,5 +211,6 @@
   </main>
 
   <script src="/static/app.js"></script>
+  <script src="/static/batch.js"></script>
 </body>
 </html>
