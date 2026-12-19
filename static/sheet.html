@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Çalışma Yaprağı</title>
+  <link rel="stylesheet" href="/static/print.css">
+</head>
+<body>
+  <nav class="toolbar no-print">
+    <a href="/" class="tb-btn" id="backLink">← Öğretmen ekranı</a>
+    <button type="button" class="tb-btn" data-view="student">Öğrenci sayfası</button>
+    <button type="button" class="tb-btn" data-view="teacher">Öğretmen anahtarı</button>
+    <button type="button" class="tb-btn" data-view="board">Tahta modu</button>
+    <button type="button" class="tb-btn primary" id="printBtn">Yazdır</button>
+  </nav>
+
+  <div id="locked" class="locked" hidden>
+    <h1>Yazdırma kilitli</h1>
+    <p id="lockedReason"></p>
+    <p><a href="/">Öğretmen ekranına dön</a> ve güncel sürümü onaylayın.</p>
+  </div>
+
+  <!-- Öğrenci sayfası: NÖTR dil, ad alanı yok -->
+  <article id="student" class="page" hidden>
+    <header class="sheet-head">
+      <h1 id="sTitle"></h1>
+      <p id="sMeta" class="meta"></p>
+      <p id="sIntro" class="intro"></p>
+    </header>
+    <div id="sSections"></div>
+  </article>
+
+  <!-- Öğretmen anahtarı: ayrı sayfa, öğrenciye verilmez -->
+  <article id="teacher" class="page" hidden>
+    <header class="sheet-head">
+      <h1>Öğretmen anahtarı</h1>
+      <p id="tMeta" class="meta"></p>
+    </header>
+    <h2>Onaylanan işlem</h2>
+    <p id="tQuestion"></p>
+    <ol id="tLines" class="mono"></ol>
+    <h2>Beklenen cevaplar</h2>
+    <ul id="tKey"></ul>
+    <h2>Bir hafta sonra</h2>
+    <p id="tFollow"></p>
+    <p class="meta">Bu sayfa yalnızca öğretmen içindir. Öğrenci sayfasında örüntü adı yer almaz.</p>
+  </article>
+
+  <!-- Tahta modu: yazıcı yoksa projeksiyon / akıllı tahta -->
+  <section id="board" class="board" hidden>
+    <h1 id="bTitle"></h1>
+    <div id="bStage"></div>
+    <div class="board-nav no-print">
+      <button type="button" id="bPrev">← Önceki</button>
+      <span id="bPos"></span>
+      <button type="button" id="bNext">Sonraki →</button>
+    </div>
+  </section>
+
+  <script src="/static/sheet.js"></script>
+</body>
+</html>

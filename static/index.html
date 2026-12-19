@@ -95,6 +95,19 @@
       <p id="printState" class="muted">Yazdırma kilitli: güncel sürüm onaylanmadı.</p>
     </section>
 
+    <!-- Anonim eşit erişim sayacı (yalnızca sayılar, isim yok) -->
+    <section class="card" aria-labelledby="sStats">
+      <h2 id="sStats">Bugünkü anonim özet</h2>
+      <dl class="stats">
+        <div><dt>Kendi işlemine uygun karar alan öğrenci</dt><dd id="statDecided">0</dd></div>
+        <div><dt>Kişisel çalışma yaprağı</dt><dd id="statSheets">0</dd></div>
+        <div><dt>Kart dağılımı</dt><dd id="statByCard">—</dd></div>
+        <div><dt>Giriş yolu</dt><dd id="statChannel">—</dd></div>
+        <div><dt>Fotoğrafı okunamadı, elle tamamlandı</dt><dd id="statPhotoFailed">0</dd></div>
+        <div><dt>Fotoğrafı okunamadı, karar bekliyor</dt><dd id="statWaiting">0</dd></div>
+      </dl>
+    </section>
+
     <button id="reset" type="button" class="ghost">Ekranı temizle</button>
   </main>
 

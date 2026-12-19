@@ -57,10 +57,10 @@ async function api(method, url, body) {
 // ---------- Oturum ----------
 function sessionCode() { return $("sessionCode").value.trim().toUpperCase(); }
 
-async function startSession() {
+async function startSession(photoStatus = null) {
   const code = sessionCode();
   const question = $("question").value;
-  const r = await api("POST", "/api/session", { session_code: code, question_expr: question });
+  const r = await api("POST", "/api/session", { session_code: code, question_expr: question, photo_status: photoStatus });
   if (!r.ok) {
     showBanner(r.data.detail || "Oturum açılamadı.", "err");
     state.session = null;
@@ -238,6 +238,7 @@ function handleDecisionResponse(r) {
     showBanner("");
   }
   renderDecision();
+  refreshStats();
 }
 
 async function preparePrint() {
@@ -250,8 +251,24 @@ async function preparePrint() {
     return;
   }
   if (!r.ok) { showBanner(r.data.detail || "Yazdırılamadı.", "err"); return; }
-  // A7'de burada A4 çalışma yaprağı açılacak.
-  $("printState").innerHTML = `<span class="ok-text">${r.data.student_heading}</span>`;
+  // Yaprak sayfası kilidi kendisi de yeniden kontrol eder.
+  const url = `/sheet?code=${encodeURIComponent(s.session_code)}&version=${s.version}`;
+  // Yeni sekme: öğretmen ekranındaki durum kaybolmasın.
+  if (!window.open(url, "_blank")) location.href = url;
+  refreshStats();
+}
+
+// ---------- Anonim eşit erişim sayacı ----------
+async function refreshStats() {
+  try {
+    const st = await (await fetch("/api/stats")).json();
+    $("statDecided").textContent = st.students_with_decision;
+    $("statSheets").textContent = st.personal_sheets;
+    $("statByCard").textContent = `K1 ${st.by_card.K1} · K2 ${st.by_card.K2} · K3 ${st.by_card.K3} · yaprak yok ${st.by_card.NONE}`;
+    $("statChannel").textContent = `fotoğraf ${st.via_photo} · elle ${st.via_manual}`;
+    $("statPhotoFailed").textContent = st.photo_failed_completed_manually;
+    $("statWaiting").textContent = st.photo_failed_waiting;
+  } catch { /* çevrimdışı: sayaç güncellenmez */ }
 }
 
 // ---------- Görsel küçültme ----------
@@ -362,7 +379,7 @@ async function readPhoto(file) {
   }
 
   // Yeni çözüm → yeni oturum; okunan satırlar sürüm 1 olur.
-  if (!(await startSession())) return;
+  if (!(await startSession(data.status))) return;
   if (stale()) return;
   state.channel = "photo";
   renderLines(data.lines || []);
@@ -379,11 +396,14 @@ $("photo").addEventListener("change", (e) => {
 $("manualBtn").addEventListener("click", async () => {
   const lines = $("manualText").value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
   if (!lines.length) return;
+  // Aynı çözüm için fotoğraf okunamadıysa bu bilgi sayaçta korunur (okunamayıp elle tamamlanan).
+  const photoStatus = state.session && state.session.photo_status && state.sessionKey === `${sessionCode()}|${$("question").value}`
+    ? state.session.photo_status : null;
   bumpVersion();
   setPreview(null);
   $("imgInfo").textContent = "";
   showBanner("");
-  if (!(await startSession())) return;
+  if (!(await startSession(photoStatus))) return;
   state.channel = "manual";
   renderLines(lines);
   $("readInfo").textContent = "Elle girildi.";
@@ -453,6 +473,7 @@ $("reset").addEventListener("click", async () => {
     pill.className = "pill off";
   }
   renderDecision();
+  refreshStats();
 })();
 
 // Hata ayıklama ve ölçüm için (A9): window.kk.currentLines()

@@ -40,6 +40,7 @@ class Session:
     rationale_outcome: str | None = None
     approved_version: int | None = None
     selected_card: str | None = None
+    photo_status: str | None = None  # Fotoğraf denendiyse sonucu (ok/unreadable/quota/...)
 
     @property
     def printable(self) -> bool:
@@ -59,6 +60,10 @@ class Session:
 
 _lock = threading.Lock()
 _sessions: dict[str, Session] = {}
+# Eşit erişim sayacı: oturum kapansa da kod başına SON onaylı karar kalır (yalnızca reset siler).
+# İçerik yok: yalnızca kart, giriş yolu ve fotoğraf sonucu.
+_decisions: dict[str, dict] = {}
+PHOTO_FAILED = {"unreadable", "quota", "unavailable", "not_configured"}
 
 
 def _check_code(code: str) -> str:
@@ -75,16 +80,19 @@ def _get(code: str) -> Session:
     return session
 
 
-def start(code: str, question_expr: str) -> Session:
+def start(code: str, question_expr: str, photo_status: str | None = None) -> Session:
     code = _check_code(code)
     if question_expr not in cards_data.QUESTIONS:
         raise Invalid("Bu soru desteklenen soru ailesinde değil.")
+    if photo_status is not None and photo_status not in PHOTO_FAILED | {"ok"}:
+        raise Invalid("Bilinmeyen fotoğraf durumu.")
     with _lock:
         if code not in _sessions and len(_sessions) >= MAX_SESSIONS:
             raise Invalid("Çok fazla açık oturum; demoyu sıfırlayın.")
-        session = Session(session_code=code, question_expr=question_expr)
+        session = Session(session_code=code, question_expr=question_expr, photo_status=photo_status)
         session.diagnosis = engine_bridge.diagnose(question_expr, [])
-        _sessions[code] = session  # Aynı kod yeniden başlarsa eski oturum tamamen silinir
+        _sessions[code] = session
+        _decisions.pop(code, None)  # Aynı kodla yeni çözüm: eski karar sayılmaz  # Aynı kod yeniden başlarsa eski oturum tamamen silinir
         return session
 
 
@@ -104,10 +112,11 @@ def set_lines(code: str, raw_lines: list[str], input_channel: str) -> Session:
         s.rejected_line_count = len(rejected)
         s.input_channel = input_channel
         s.diagnosis = engine_bridge.diagnose(s.question_expr, accepted)
-        # Her düzenleme eski kararı düşürür
+        # Her düzenleme eski kararı düşürür (sayaçtan da)
         s.rationale_outcome = None
         s.approved_version = None
         s.selected_card = None
+        _decisions.pop(s.session_code, None)
         return s
 
 
@@ -125,6 +134,7 @@ def set_rationale(code: str, version: int, outcome: str) -> Session:
         s.rationale_outcome = outcome
         s.approved_version = None  # Gerekçe değişirse onay da yeniden verilmeli
         s.selected_card = None
+        _decisions.pop(s.session_code, None)
         return s
 
 
@@ -142,7 +152,32 @@ def approve(code: str, version: int, card: str) -> Session:
             raise Invalid("Gerekçe 'aynı kuralı tekrarladı' değilken kişisel çalışma yaprağı seçilemez.")
         s.approved_version = s.version
         s.selected_card = card
+        _decisions[s.session_code] = {
+            "card": card,
+            "input_channel": s.input_channel,
+            "photo_failed": s.photo_status in PHOTO_FAILED,
+        }
         return s
+
+
+def stats() -> dict:
+    """Anonim oturum özeti (plan §3 eşitlik göstergesi). Yalnızca sayılar."""
+    with _lock:
+        decided = list(_decisions.values())
+        waiting_photo_failed = sum(
+            1 for code, s in _sessions.items()
+            if code not in _decisions and s.photo_status in PHOTO_FAILED
+        )
+        by_card = {k: sum(1 for d in decided if d["card"] == k) for k in cards_data.CARD_CHOICES}
+        return {
+            "students_with_decision": len(decided),
+            "personal_sheets": by_card["K1"] + by_card["K2"] + by_card["K3"],
+            "by_card": by_card,
+            "via_photo": sum(1 for d in decided if d["input_channel"] == "photo"),
+            "via_manual": sum(1 for d in decided if d["input_channel"] == "manual"),
+            "photo_failed_completed_manually": sum(1 for d in decided if d["photo_failed"]),
+            "photo_failed_waiting": waiting_photo_failed,
+        }
 
 
 def printable_payload(code: str, version: int) -> dict:
@@ -154,12 +189,24 @@ def printable_payload(code: str, version: int) -> dict:
         if s.selected_card not in cards_data.CARDS:
             raise Invalid("Bu karar için basılacak çalışma yaprağı yok.")
         card = cards_data.CARDS[s.selected_card]
+        sheet = cards_data.SHEETS[s.selected_card]
         return {
             "session_code": s.session_code,
             "version": s.version,
             "card": s.selected_card,
             # Öğrenci sayfası başlığı nötr: kod • sürüm • soru başlığı
             "student_heading": f"Çalışma Yaprağı {s.selected_card} • Sürüm {s.version} • {card['student_title']}",
+            "student_title": card["student_title"],
+            "intro": sheet["intro"],
+            "sections": sheet["sections"],
+            # Yalnızca öğretmen sayfasında gösterilir
+            "teacher": {
+                "question_expr": s.question_expr,
+                "approved_lines": list(s.lines),
+                "teacher_label": card["teacher_label"],
+                "key": sheet["teacher_key"],
+                "followup": cards_data.FOLLOWUP_QUESTION,
+            },
         }
 
 
@@ -172,4 +219,5 @@ def reset_all() -> int:
     with _lock:
         n = len(_sessions)
         _sessions.clear()
+        _decisions.clear()
         return n

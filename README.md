@@ -34,6 +34,8 @@ Copy-Item .env.example .env   # sonra .env içine GEMINI_API_KEY yazın
 | `POST /api/session/{code}/approve` | `{version, card}` — eski sürümse **409**; gerekçe "aynı kuralı tekrarladı" değilse K1–K3 seçilemez. |
 | `GET /api/session/{code}/print?version=N` | Güncel ve onaylı sürüm değilse **409** (yazdırma kilidi). |
 | `DELETE /api/session/{code}`, `POST /api/reset` | Oturum kapatma / demo sıfırlama (yalnızca bellek). |
+| `GET /api/stats` | Anonim eşit erişim sayacı: karar alan öğrenci, kart dağılımı, giriş yolu, fotoğrafı okunamayıp elle tamamlanan / bekleyen. |
+| `GET /sheet?code=A07&version=N&view=student\|teacher\|board` | Çalışma yaprağı: tek sayfa A4 öğrenci sayfası, ayrı öğretmen anahtarı, tahta modu. Her açılışta ve yazdırmadan hemen önce kilit yeniden kontrol edilir. |
 
 `status` değerleri: `ok`, `unreadable`, `quota` (429), `unavailable`, `not_configured`. Son dördünde arayüz elle girişe yönlendirir.
 

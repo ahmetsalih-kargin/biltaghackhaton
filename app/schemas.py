@@ -17,6 +17,7 @@ ReadStatus = Literal["ok", "unreadable", "quota", "unavailable", "not_configured
 class StartSession(BaseModel):
     session_code: str = Field(max_length=8)
     question_expr: str = Field(max_length=32)
+    photo_status: str | None = Field(default=None, max_length=20)
 
 
 class LinesUpdate(BaseModel):

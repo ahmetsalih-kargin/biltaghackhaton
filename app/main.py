@@ -128,7 +128,12 @@ def config():
 
 @app.post("/api/session")
 def start_session(body: StartSession):
-    return _session_call(session_store.start, body.session_code, body.question_expr)
+    return _session_call(session_store.start, body.session_code, body.question_expr, body.photo_status)
+
+
+@app.get("/api/stats")
+def stats():
+    return session_store.stats()
 
 
 @app.get("/api/session/{code}")
@@ -191,3 +196,9 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 @app.get("/")
 def index():
     return FileResponse(ROOT / "static" / "index.html")
+
+
+@app.get("/sheet")
+def sheet_page():
+    # Sayfa kabuktur; içerik /api/session/{code}/print üzerinden kilit kontrolüyle gelir.
+    return FileResponse(ROOT / "static" / "sheet.html")
