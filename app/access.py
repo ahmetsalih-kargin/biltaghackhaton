@@ -79,11 +79,15 @@ def _authed(request: Request) -> bool:
 
 
 def _too_many_failures(ip: str) -> bool:
+    """IP başına 5 hatalı deneme / 5 dk. Genel sınır (30) aşıldığında yalnızca daha önce
+    hata yapmış IP'ler durdurulur: saldırgan birçok IP'den yanlış PIN gönderse bile hiç hata
+    yapmamış öğretmen telefonu doğru PIN'le girebilir (kilitlenerek hizmet engelleme yok).
+    Saldırı altında her yeni IP en fazla bir deneme hakkı kazanır."""
     now = time.monotonic()
     with _lock:
         _failures[:] = [(t, a) for t, a in _failures if now - t < FAIL_WINDOW_S]
         per_ip = sum(1 for _, a in _failures if a == ip)
-        return per_ip >= FAIL_PER_IP or len(_failures) >= FAIL_GLOBAL
+        return per_ip >= FAIL_PER_IP or (len(_failures) >= FAIL_GLOBAL and per_ip > 0)
 
 
 def check_pin(request: Request, pin: str) -> tuple[bool, str]:

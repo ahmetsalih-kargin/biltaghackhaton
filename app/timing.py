@@ -16,6 +16,9 @@ CSV_PATH = ROOT / "eval" / "timing.csv"
 FIELDS = ["timestamp", "paper_id", "session_code", "channel", "order_scheme", "order_position",
           "total_ms", "read_ms", "edit_count", "photo_status", "card", "version"]
 PAPER_RE = re.compile(r"^P(?!00)[0-9]{2}$")
+# Diske yazılan tek dosya: PIN'li bir cihazın istek yağdırarak diski doldurmasını önler.
+# ~120 bayt/satır -> yaklaşık 4000 ölçüm; ölçüm protokolü için fazlasıyla yeter.
+MAX_CSV_BYTES = 512 * 1024
 _lock = threading.Lock()
 
 
@@ -47,6 +50,8 @@ def record(row: dict) -> dict:
     with _lock:
         CSV_PATH.parent.mkdir(exist_ok=True)
         new = not CSV_PATH.exists()
+        if not new and CSV_PATH.stat().st_size >= MAX_CSV_BYTES:
+            raise ValueError("Ölçüm dosyası dolu; yeni kayıt alınmadı.")
         with CSV_PATH.open("a", newline="", encoding="utf-8") as fh:
             w = csv.DictWriter(fh, fieldnames=FIELDS)
             if new:

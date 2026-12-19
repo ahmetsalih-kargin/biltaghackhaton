@@ -46,6 +46,34 @@ logging.getLogger("asyncio").addFilter(_ProactorResetFilter())
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 ALLOWED_TYPES = {"image/jpeg", "image/png"}
 
+# Konum/cihaz bilgisi taşıyabilen üstveri imzaları. Tarayıcı bunları zaten siler
+# (static/app.js stripJpegMetadata); bu kontrol API'ye doğrudan gönderilen görseller için.
+_JPEG_META_MARKERS = (
+    b"Exif\x00\x00",                    # APP1 Exif (GPS IFD dahil)
+    b"http://ns.adobe.com/xap/1.0/",    # APP1 XMP (exif:GPSLatitude taşıyabilir)
+    b"<x:xmpmeta",                      # XMP paketi
+    b"Photoshop 3.0\x00",               # APP13 IPTC (konum, kişi alanları)
+)
+_PNG_META_KEYWORDS = (b"XML:com.adobe.xmp", b"Raw profile type")  # XMP / Exif taşıyan metin blokları
+
+
+def _has_location_metadata(buffer: bytes | bytearray, content_type: str) -> bool:
+    if content_type == "image/png":
+        pos = 8  # imzadan sonra: [uzunluk 4][tür 4][veri][crc 4]
+        while pos + 8 <= len(buffer):
+            length = int.from_bytes(buffer[pos:pos + 4], "big")
+            ctype = bytes(buffer[pos + 4:pos + 8])
+            data = buffer[pos + 8:pos + 8 + min(length, 64)]
+            if ctype == b"eXIf":
+                return True
+            if ctype in (b"tEXt", b"iTXt", b"zTXt") and bytes(data).startswith(_PNG_META_KEYWORDS):
+                return True
+            if ctype == b"IEND" or length > len(buffer):
+                break
+            pos += 12 + length
+        return b"eXIf" in buffer or b"<x:xmpmeta" in buffer  # bozuk yapıya karşı ikinci kontrol
+    return any(marker in buffer for marker in _JPEG_META_MARKERS)
+
 async def _cleanup_sessions():
     while True:
         await asyncio.sleep(60)
@@ -64,7 +92,8 @@ async def lifespan(app):
         await run_in_threadpool(vlm_reader.close_client)
 
 
-app = FastAPI(title="KâğıtKöprü AI", docs_url=None, redoc_url=None, lifespan=lifespan)
+# Belgeleme uçları kapalı: /docs, /redoc ve uç nokta listesini veren /openapi.json.
+app = FastAPI(title="KâğıtKöprü AI", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
 
 # Host kontrolü, CSRF başlığı, LAN PIN'i, no-store (app/access.py)
@@ -141,7 +170,7 @@ async def read_image(
         signature = b"\xff\xd8\xff" if content_type == "image/jpeg" else b"\x89PNG\r\n\x1a\n"
         if not buffer.startswith(signature):
             return _error(415, "Dosya biçimi görsel türüne uymuyor.")
-        if b"Exif\x00\x00" in buffer or (content_type == "image/png" and b"eXIf" in buffer):
+        if _has_location_metadata(buffer, content_type):
             return _error(400, "Konum bilgisi içerebilen görseli uygulamadan yeniden seçin.")
         outcome = await run_in_threadpool(vlm_reader.read_lines, bytes(buffer), content_type)
     finally:
