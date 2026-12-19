@@ -335,6 +335,7 @@ function renderDecision() {
   const cfg = state.config;
   if (typeof batchSync === "function") batchSync(s); // Toplu tarama sırası (batch.js) güncel kalsın
   const live = s && !state.dirty;
+  $("progressAttach").hidden = !(live && s.approved_version === s.version);
   const current = !s ? 1 : !live || !s.lines.length ? 2 : !s.rationale_outcome ? 3 : !s.approved_version ? 4 : 5;
   document.querySelectorAll(".steps a").forEach((link, i) => {
     if (current === i+1) link.setAttribute("aria-current", "step");

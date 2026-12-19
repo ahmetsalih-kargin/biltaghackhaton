@@ -9,6 +9,7 @@ Kurallar (plan §4, §6):
 import re
 import threading
 import time
+import uuid
 from dataclasses import asdict, dataclass, field
 
 from app import cards_data, engine_bridge
@@ -49,6 +50,8 @@ class Session:
     exercise_proposals: list[dict] = field(default_factory=list)  # Yalnızca doğrulamadan geçenler
     proposals_version: int | None = None
     chosen_exercise: dict | None = None
+    # Aynı geçici kod tekrar kullanılabilir. Bu kimlik yalnızca tek bir kâğıda aittir.
+    paper_id: str = field(default_factory=lambda: uuid.uuid4().hex)
 
     @property
     def printable(self) -> bool:

@@ -9,6 +9,7 @@
   <link rel="icon" href="/static/brand/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="/static/brand/app-180.png">
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/progress.css">
 </head>
 <body class="studio">
   <header class="top">
@@ -17,6 +18,7 @@
       <span class="alt">Öğretmen ekranı</span>
     </a>
     <div class="top-actions">
+      <button type="button" class="secondary" id="progressOpen">Öğrenci gelişimi</button>
       <details id="pinBox" hidden><summary>Telefon PIN’i</summary><span id="pinLabel" hidden></span></details>
       <span id="health" class="pill" role="status">Bağlantı kontrol ediliyor…</span>
       <a href="/results" target="_blank" class="top-link" rel="noopener">Sonuç özeti</a>
@@ -162,6 +164,7 @@
       <p class="hint" id="cardHint"></p>
       <button id="approveBtn" type="button" class="onay" disabled>Onayla</button>
       <p aria-live="polite" id="approvalState" class="muted">Onay yok.</p>
+      <button type="button" class="secondary" id="progressAttach" hidden>Gelişime kaydet · isteğe bağlı</button>
 
       <div id="exercisePanel" class="exercise-panel" hidden>
         <h3>Bu öğrenciye alıştırma öner</h3>
@@ -222,5 +225,12 @@
 
   <script src="/static/app.js"></script>
   <script src="/static/batch.js"></script>
+  <dialog id="progress" aria-labelledby="pgTitle" translate="no">
+    <div class="pgRow"><h2 id="pgTitle">Öğrenci gelişimi</h2>
+      <button class="ghost" id="pgClose">Kilitle ve kapat</button></div>
+    <div id="pgView"></div>
+    <p role="status" id="pgStatus"></p>
+  </dialog>
+  <script src="/static/progress.js"></script>
 </body>
 </html>

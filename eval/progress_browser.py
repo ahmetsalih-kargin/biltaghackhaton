@@ -1,0 +1,130 @@
+"""Yerel Chrome ile çalıştırın: python -m eval.progress_browser (Playwright gerekir)."""
+import os
+import threading
+import time
+
+os.environ.update(GEMINI_API_KEY="", PYTHON_DOTENV_DISABLED="1")
+import uvicorn
+from playwright.sync_api import sync_playwright
+from app import main, netcheck
+
+
+def check(browser, url, width):
+    page = browser.new_page(viewport={"width": width, "height": 800})
+    page.set_default_timeout(4000)
+    errors, sent = [], []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.on("request", lambda r: sent.append(r.url + str(r.headers) + (r.post_data or "")))
+    page.context.route("**/*", lambda r: r.continue_() if r.request.url.startswith(url+"/") else r.abort())
+    page.on("dialog", lambda d: d.accept())
+    name, password = "DenemeProfil89", "TestParola-98765"
+    loc = page.locator
+    def click(text):
+        page.get_by_role("button", name=text, exact=True).click()
+
+    def unlock(first=False):
+        page.click("#progressOpen")
+        loc("#progress input").first.fill(password)
+        if first:
+            loc("#progress input").last.fill(password)
+        click("Şifreli kayıt oluştur" if first else "Kilidi aç")
+        loc("#pgView select").first.wait_for()
+        if not first:
+            loc("#pgView select").first.select_option(label=name)
+
+    def approve(bad):
+        page.goto(url)
+        page.click("#manualBox summary")
+        text = "3/4 + 1/2 = 4/6" if bad else "3/4 + 1/2 = 6/8 + 4/8 = 10/8"
+        page.fill("#manualText","\n".join(f"{i}) {text}" for i in range(1,4)))
+        page.click("#manualBtn")
+        loc("#itemsList li").first.wait_for()
+        assert page.is_hidden("#progressAttach")
+        loc("#rationaleButtons button").nth(0 if bad else 2).click()
+        page.click("#approveBtn")
+        loc("#progressAttach").wait_for()
+
+    def save(update=False):
+        loc("#progress input[type=checkbox]").check()
+        click("Bu çalışmayı güncelle" if update else "Çalışmayı kaydet")
+        loc("#pgStatus").filter(has_text="kaydedildi").wait_for()
+
+    approve(True)
+    assert page.evaluate("localStorage.length") == 0
+    unlock(True)
+    loc("#progress input[type=text]").fill(name)
+    click("Profil oluştur")
+    loc("#progress input[type=checkbox]").wait_for()
+    click("Çalışmayı kaydet")
+    assert "doğrulayın" in page.inner_text("#pgStatus")
+    loc("#progress .pgBox input[type=text]").fill("LocalObservation89")
+    save()
+    save(True)
+    assert "1 çalışma · 3" in page.inner_text("#progress")
+    assert page.evaluate("document.querySelector('#progress').scrollWidth <= document.querySelector('#progress').clientWidth")
+    raw = page.evaluate("JSON.stringify(localStorage)")
+    assert all(x not in raw for x in [name, password, "LocalObservation89", "history"])
+    page.keyboard.press("Escape")
+    assert name not in page.content()
+    page.click("#progressOpen")
+    loc("#progress input").first.fill("WrongPassword123")
+    click("Kilidi aç")
+    loc("#pgStatus").filter(has_text="yanlış").wait_for()
+    assert name not in page.content()
+    page.click("#pgClose")
+    approve(False)
+    unlock()
+    save()
+    assert "2 çalışma · 6" in page.inner_text("#progress")
+    assert "Önceki 3 soruda 3 → son 3 soruda 0" in page.inner_text("#progress")
+    click_period = loc("#progress summary").filter(has_text="Haftalık")
+    click_period.click()
+    assert "3/6 doğru" in page.inner_text("#progress")
+    loc("#progress details select").select_option("month")
+    assert "3/6 doğru" in page.inner_text("#progress")
+    page.emulate_media(media="print")
+    assert loc(".pgReport").is_visible() and not loc(".pgReport h3").is_visible()
+    assert not loc("#progress input").first.is_visible()
+    page.emulate_media(media="screen")
+    page.route("**/api/session/A01",lambda r:r.fulfill(json={"version":-1}))
+    loc("#progress input[type=checkbox]").check()
+    click("Bu çalışmayı güncelle")
+    loc("#pgStatus").filter(has_text="doğrulanamadı").wait_for()
+    page.unroute("**/api/session/A01")
+    print(width, "trend, encryption, dedup OK", flush=True)
+    page.click("#pgClose")
+    page.locator("#lines input").first.fill("1) 3/4 + 1/2 = 4/6")
+    assert page.is_hidden("#progressAttach")
+    loc("#saveState").filter(has_text="kaydedildi").wait_for()
+    unlock()
+    assert not loc("#progress input[type=checkbox]").count()
+    loc("#progress summary").last.click()
+    loc("#progress button.pgDelete").first.click()
+    loc("#progress").filter(has_text="1 çalışma · 3").wait_for()
+    loc("#progress summary").last.click()
+    click("Öğrenciyi ve geçmişini sil")
+    loc("#progress input[type=text]").wait_for()
+    assert name not in page.content()
+    assert all(name not in req and password not in req and "LocalObservation89" not in req for req in sent)
+    assert not errors, errors
+    print(width, "delete, network, anonymous OK", flush=True)
+    page.context.close()
+
+
+if __name__ == "__main__":
+    netcheck.internet_ok = lambda: False
+    server = uvicorn.Server(uvicorn.Config(main.app,host="127.0.0.1",port=0,log_level="error"))
+    thread = threading.Thread(target=server.run,daemon=True)
+    thread.start()
+    try:
+        while not server.started and thread.is_alive():
+            time.sleep(.05)
+        url = "http://127.0.0.1:"+str(server.servers[0].sockets[0].getsockname()[1])
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(channel="chrome",headless=True)
+            for width in (360,1366):
+                check(browser,url,width)
+            browser.close()
+    finally:
+        server.should_exit = True
+        thread.join(5)

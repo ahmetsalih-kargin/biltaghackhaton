@@ -1,0 +1,24 @@
+#progress { width: min(680px, 95vw); max-height: 90dvh; border: 1px solid var(--mor-cizgi); border-radius: 20px; padding: clamp(14px,3vw,28px); color: var(--murekkep); overflow-wrap:anywhere; }
+#progress::backdrop { background: rgb(32 29 80 / 48%); }
+#progress h2,#progress h3 { margin: 0; }
+#progress p { margin: 8px 0; font-size: .92rem; }
+#progress label { display:grid; gap:5px; margin:12px 0; font-weight:600; }
+#progress input,#progress select { width:100%; min-width:0; font:inherit; border:1px solid #9996b8; padding:10px; border-radius:10px; background:white; color:inherit; }
+#progress label:has([type=checkbox]) {display:flex; align-items:center}
+#progress input[type=checkbox] {width:20px; height:20px; flex:none}
+.pgRow {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;}
+.pgBox {background:var(--mor-acik); padding:14px; border-radius:14px; margin:14px 0;}
+#progress .pgStat {padding:13px 0;border-bottom:1px solid var(--cizgi);}
+#progress .pgStat strong {color:var(--mor)}
+#progress progress {width:100%; accent-color:var(--mor);height:12px; display:block;}
+#progress .pgDelete,#pgStatus {color:var(--hata-metin)}
+#progress summary {cursor:pointer;padding:10px 0;font-weight:bold}
+#progress button {white-space:normal}
+@media print { #progress, #progressOpen, #progressAttach {display:none!important} }
+@media print {
+  body:has(#progress[open] .pgReport) > :not(#progress),
+  #progress > :not(#pgView), #pgView > :not(.pgReport), .pgReport h3 {display:none!important}
+  #progress[open]:has(.pgReport) {display:block!important; position:static; width:100%; max-height:none; border:none; overflow:visible;}
+  #progress::backdrop {background:none}
+  .pgReport::before {content:"Poimon · Kesirlerde gelişim";font-size:20pt;font-weight:bold}
+}
