@@ -4,6 +4,27 @@
 
 **İlke:** Model satırları okur, kurallar (`fractions.Fraction`) hesaplar, öğretmen onaylar.
 
+## Mimari
+
+```mermaid
+flowchart LR
+    A["Öğrenci kâğıdı<br/>(cihazsız çözüm)"] --> B["1 · Fotoğraf<br/>(tarayıcıda 1024 px, EXIF silinir)<br/>veya elle giriş"]
+    B --> C["Gemini 3.1 Flash-Lite<br/>yalnızca satır okur (JSON şema)"]
+    C --> D["İzinli karakter filtresi<br/>(kenar notu satıra girmez)"]
+    D --> E["2 · Yan yana denetim<br/>düzenleme → sürüm +1, onay düşer"]
+    E --> F["Kural motoru (Fraction)<br/>K1 / K2 / K3 / Doğru / Belirsiz"]
+    F --> G["3 · Sözlü gerekçe<br/>(4 hazır düğme)"]
+    G --> H["4 · Öğretmen onayı<br/>(eski sürüm → 409)"]
+    H --> I["Üret → Doğrula<br/>Gemini önerir, kurallar eler,<br/>cevabı Fraction hesaplar"]
+    I --> J["5 · A4 kesir şeritli yaprak<br/>+ öğretmen anahtarı + tahta modu"]
+```
+
+- **Yapay zekâ karar vermez:** Model yalnızca satır okur ve alıştırma önerir. Doğru/yanlış kararını ve cevabı `Fraction` verir, son söz öğretmenindir.
+- **Veri:** Ham görsel diske ve loga yazılmaz; oturumlar bellekte ve anonimdir (kod: harf + 2 rakam).
+- **İnternet yoksa:** Elle giriş, onay kilidi, çalışma yaprağı ve tahta modu çalışmaya devam eder.
+
+Sahne akışı, kontrol listesi ve yedek plan: [`demo/DEMO.md`](demo/DEMO.md). Örnek yapraklar: [`demo/pdf/`](demo/pdf/).
+
 ## Kurulum (Windows, PowerShell)
 
 ```powershell
@@ -53,7 +74,7 @@ Sunucu dizüstünde çalıştığı için **internet kesildiğinde dizüstündek
 
 ## Dosya sahipliği (plan §8)
 
-- **Ahmet:** `app/main.py`, `app/schemas.py`, `app/session_store.py`, `app/timing.py`, `app/netcheck.py`, `app/results.py`, `eval/timing.csv`, `app/vlm_reader.py`, `app/engine_bridge.py`, `app/exercise_gen.py`, `app/cards_data.py`, `static/*`, `README.md`
+- **Ahmet:** `app/main.py`, `app/schemas.py`, `app/session_store.py`, `app/timing.py`, `app/netcheck.py`, `app/results.py`, `app/access.py`, `demo/*`, `eval/timing.csv`, `app/vlm_reader.py`, `app/engine_bridge.py`, `app/exercise_gen.py`, `app/cards_data.py`, `static/*`, `README.md`
 - **Rabia:** `app/fraction_engine.py`, `app/security_guard.py`, `app/question_bank.json`, `tests/*`, `eval/*` (`eval/timing.csv` hariç), `docs/*`
 
 `app/engine_bridge.py`, Rabia'nın fonksiyonları yazılana kadar aynı imzalı geçici sürümleri kullanır. Gerçek fonksiyon eklendiğinde otomatik olarak ona geçer. Geçici `diagnose` teşhis uydurmaz: her zaman `BELIRSIZ` döner ve kartı öğretmen seçer. Rabia `app/fraction_engine.py` içine `diagnose(question_expr, lines)` yazdığında (plan §8.2) gerçek teşhis devreye girer.

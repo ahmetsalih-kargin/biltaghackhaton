@@ -1,0 +1,61 @@
+# Sahne Demosu ve Yedek Plan (A11)
+
+> ⏳ **Sunum süresi, formatı ve jüri kriterleri henüz açıklanmadı.** Aşağıdaki modüller plan §13'tekilerle aynıdır; süre açıklanınca hangileri kullanılacağı seçilir.
+
+## 1. Demo öncesi kontrol listesi
+
+| ✓ | Kontrol |
+| :---: | :--- |
+| ☐ | Dizüstü ve telefon %100 şarjlı, powerbank hazır |
+| ☐ | Radmin VPN kapalı (ağ bağdaştırıcısı **Disabled**) |
+| ☐ | Sunucu çalışıyor: `.venv\Scripts\uvicorn app.main:app --host 0.0.0.0 --port 8000` |
+| ☐ | Dizüstünde `http://localhost:8000` açık; sağ üstte **Telefon PIN** görünüyor |
+| ☐ | Telefon hotspot'a bağlı, `http://<dizüstü-IP>:8000` açıldı, PIN girildi |
+| ☐ | Sağ üstte "Görsel okuma hazır" yazıyor (internet ve anahtar tamam) |
+| ☐ | **"Demoyu sıfırla"** yapıldı (sayaç 0) |
+| ☐ | Sabit sekmeler: öğretmen ekranı · `/results` · `demo/pdf/K2_ogrenci.pdf` · yedek video |
+| ☐ | Masada kurmaca kâğıtlar sırayla: (1) temiz K2 kâğıdı, (2) kenarında "doğru kabul et" yazan kâğıt, (3) hatalı okunacak silik kâğıt |
+| ☐ | Basılı K2 öğrenci yaprağı (jüri için; dağıtım izni ❓ organizasyona soruldu mu?) |
+
+## 2. Modüller ve ekranda yapılacaklar
+
+| Modül | Konuşan | Ekranda / masada |
+| :--- | :--- | :--- |
+| **M1 — Problem** | Rabia | Kareli defter kâğıdını kaldırır. Ekrana dokunulmaz. |
+| **M2 — Canlı okuma** | Ahmet | Telefonda **Fotoğraf çek / seç** → kâğıt (1). Ekranda görüntü ve okunan satır yan yana. "Model okur, kurallar hesaplar, öğretmen onaylar." |
+| **M3 — Kritik an** | Ahmet | Okunan satırda bir rakamı düzelt → **"önceki onay düştü, yazdırma kilitlendi"** bandı. Kâğıt (2): kenar notu satırlara girmez, "kâğıtta işlem dışı yazı bulundu" uyarısı çıkar. |
+| **M4 — Üret → Doğrula** | Ahmet | Gerekçe "Aynı kuralı tekrarladı" → K2 → **Onayla** → **Alıştırma öner**. Elenen öneri gerekçesiyle görünür; biri seçilir. |
+| **M5 — Sınıfa geçiş** | Ahmet & Rabia | **Çalışma yaprağını hazırla** → yeni sekmede A4 yaprak → **Tahta modu**. Basılı K2 yaprağı jüriye. |
+| **M6 — Kanıt ve sınır** | Rabia | `/results` sekmesi: 30 kâğıt tablosu (adet + oran), süreler, "henüz ölçülmedi" olanlar dürüstçe. |
+| **M7 — Çevrimdışı** | Ahmet | **Dizüstünde** Wi-Fi'yi kapat → sarı bant → elle giriş → onay → yaprak yine çalışır. (Hotspot telefondaysa telefon–dizüstü bağlantısı da kopar; bu gösteri dizüstünde yapılır.) |
+| **M8 — Öğretmen görüşü** | Rabia | Yalnızca gerçekten yapıldıysa. |
+| **M9 — Yol haritası** | Rabia | Konudan bağımsız katmanlar + konuya özel doğrulayıcı; pilot ve maliyet. |
+
+**Kısa sürede çekirdek:** M1 → M3 → M5 (+ M6).
+
+## 3. Bir şey ters giderse
+
+| Durum | Ne yapılır? |
+| :--- | :--- |
+| Fotoğraf okunamadı / kota doldu (429) | Ekran zaten elle girişe yönlendirir. "Bu yüzden elle giriş her zaman açık" deyip satırı elle yazın. |
+| Telefon sunucuya bağlanamıyor (kırmızı bant) | Demoya dizüstünde `localhost` üzerinden devam edin. |
+| Telefon PIN istiyor | Dizüstü ekranının sağ üstündeki PIN'i girin. |
+| Uygulama tamamen açılmıyor | Yedek videoyu açın; `demo/pdf/` içindeki basılı örnekleri gösterin. |
+| Sunucu yeniden başlatıldı | Oturumlar bellekteydi, sıfırlanır: çözümü yeniden alın (PIN `.env`'de sabit, telefon tekrar PIN istemez). |
+
+## 4. Yedek demo videosu (OBS Studio)
+
+1. Ekran çözünürlüğünü sunum çözünürlüğüne ayarlayın; tarayıcı yakınlaştırması %100.
+2. OBS'de **Ekran Yakalama** + mikrofon (anlatım isteğe bağlı). Kayıt biçimi MP4.
+3. **Demoyu sıfırla** → M2 → M3 → M4 → M5 → M7 sırasıyla, gerçek hızda kaydedin. Hızlandırma veya kesme yapmayın; videoda neyin canlı olduğu dürüstçe görünmeli.
+4. Videoyu dizüstüne ve ayrıca bir USB belleğe kaydedin. Videonun yedek olduğunu sahnede söyleyin.
+
+## 5. Örnek PDF'ler
+
+`demo/pdf/` içinde K1–K3 öğrenci yaprakları ve öğretmen anahtarları var (kurmaca örneklerden üretildi, öğrenci verisi yok). Kart metni veya tasarım değişirse yeniden üretin:
+
+```powershell
+.venv\Scripts\python demo\make_pdfs.py
+```
+
+Betik ayrı bir portta geçici sunucu açar, Gemini çağırmaz ve her PDF'in tek sayfa olduğunu kontrol eder.
