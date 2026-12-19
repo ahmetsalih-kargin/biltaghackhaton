@@ -57,6 +57,16 @@ summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 .quote { margin: 8px 0; padding: 10px 14px; border-left: 4px solid var(--accent); background: #f2f8f6; font-size: 1.05rem; }
 .ok-text { color: var(--accent); font-weight: 600; }
 .lock-text { color: var(--err-ink); font-weight: 600; }
+.exercise-panel { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.exercise-panel h3 { font-size: .95rem; margin: 0 0 4px; }
+.exercise-list { padding-left: 22px; display: grid; gap: 8px; margin: 8px 0; }
+.exercise-list li { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.exercise-list li.rejected { opacity: .6; background: #fafafa; }
+.exercise-list li.chosen { border: 2px solid var(--accent); background: #f2f8f6; }
+.exercise-list .expr { font-family: ui-monospace, Consolas, monospace; font-weight: 600; }
+.exercise-list .ctx { margin: 4px 0; }
+.exercise-list .why { color: var(--err-ink); font-size: .85rem; }
+.exercise-list button { margin-top: 4px; padding: 6px 10px; font-size: .9rem; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 0; }
 .stats div { background: #f5f7f9; border-radius: 6px; padding: 8px 10px; }
 .stats dt { font-size: .78rem; color: var(--muted); }

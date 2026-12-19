@@ -19,6 +19,7 @@ const state = {
   saveSeq: 0,
   saveTimer: null,
   selectedCard: null,
+  exerciseResult: null, // Son öneri listesi (elenenler dahil, yalnızca gösterim için)
 };
 
 // ---------- Yardımcılar ----------
@@ -203,6 +204,11 @@ function renderDecision() {
     ? `<span class="ok-text">Onaylandı: sürüm ${s.approved_version}, ${s.selected_card === "NONE" ? "yaprak yok" : s.selected_card}</span>`
     : (state.dirty ? '<span class="lock-text">Satırlar değişiyor: onay yok.</span>' : "Onay yok.");
 
+  // Alıştırma önerisi (A8): yalnızca onaylı K1–K3 kararında
+  $("exercisePanel").hidden = !(approved && cfg && cfg.cards[s.selected_card]);
+  if ($("exercisePanel").hidden) state.exerciseResult = null;
+  renderExercises();
+
   // Adım 5
   const printable = approved && s.printable;
   $("printBtn").disabled = !printable;
@@ -211,6 +217,86 @@ function renderDecision() {
     : approved && s.selected_card === "NONE"
       ? "Bu karar için çalışma yaprağı basılmaz."
       : '<span class="lock-text">Yazdırma kilitli: güncel sürüm onaylanmadı.</span>';
+}
+
+// ---------- Üret → Doğrula (A8) ----------
+function renderExercises() {
+  const list = $("exerciseList");
+  list.innerHTML = "";
+  const s = state.session;
+  const res = state.exerciseResult;
+  $("defaultExerciseBtn").hidden = !(s && s.chosen_exercise);
+  if (!res) { $("exerciseInfo").textContent = ""; return; }
+  const src = res.source === "gemini" ? "Gemini" : "çevrimdışı soru havuzu";
+  $("exerciseInfo").textContent =
+    `${src} · ${res.valid_count} öneri doğrulamadan geçti, ${res.rejected_count} öneri elendi · ${res.elapsed_ms} ms` +
+    (res.message ? ` · ${res.message}` : "");
+  let validIndex = 0;
+  for (const p of res.proposals) {
+    const li = document.createElement("li");
+    const head = document.createElement("div");
+    head.innerHTML = `<span class="expr"></span> <span class="tag"></span>`;
+    head.querySelector(".expr").textContent = p.expr;
+    head.querySelector(".tag").textContent = p.source === "gemini" ? "YZ önerisi" : "çevrimdışı";
+    li.append(head);
+    if (p.context) { const c = document.createElement("p"); c.className = "ctx"; c.textContent = p.context; li.append(c); }
+    if (p.valid) {
+      const ans = document.createElement("p");
+      ans.className = "muted";
+      ans.textContent = `Cevap (Fraction): ${p.answer}${p.answer_mixed !== p.answer ? " = " + p.answer_mixed : ""}`;
+      const idx = validIndex++;
+      const chosen = s && s.chosen_exercise && s.chosen_exercise.expr === p.expr && s.chosen_exercise.context === p.context;
+      li.className = chosen ? "chosen" : "";
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = chosen ? "Yaprağa eklendi" : "Bunu yaprağa ekle";
+      b.disabled = chosen || state.dirty;
+      b.addEventListener("click", () => chooseExercise(idx));
+      li.append(ans, b);
+    } else {
+      li.className = "rejected";
+      const why = document.createElement("p");
+      why.className = "why";
+      why.textContent = `Elendi: ${p.reason}`;
+      li.append(why);
+    }
+    list.append(li);
+  }
+}
+
+async function proposeExercises() {
+  const s = state.session;
+  $("proposeBtn").disabled = true;
+  $("exerciseInfo").textContent = "Öneriler hazırlanıyor ve doğrulanıyor…";
+  let r;
+  try {
+    r = await api("POST", `/api/session/${s.session_code}/exercises`, { version: s.version });
+  } catch {
+    $("proposeBtn").disabled = false;
+    $("exerciseInfo").textContent = "Sunucuya ulaşılamadı.";
+    return;
+  }
+  $("proposeBtn").disabled = false;
+  if (r.status === 409) {
+    state.session = r.data.session;
+    state.exerciseResult = null;
+    showBanner(`Öneriler atıldı: ${r.data.detail}`, "err");
+  } else if (!r.ok) {
+    showBanner(r.data.detail || "Öneri alınamadı.", "err");
+  } else {
+    state.session = r.data.session;
+    state.exerciseResult = r.data;
+  }
+  renderDecision();
+}
+
+async function chooseExercise(index) {
+  const s = state.session;
+  const r = await api("POST", `/api/session/${s.session_code}/exercise-choice`, { version: s.version, index });
+  if (r.status === 409) { state.session = r.data.session; state.exerciseResult = null; showBanner(r.data.detail, "err"); }
+  else if (!r.ok) showBanner(r.data.detail || "Seçilemedi.", "err");
+  else state.session = r.data;
+  renderDecision();
 }
 
 async function setRationale(outcome) {
@@ -222,6 +308,7 @@ async function setRationale(outcome) {
 async function approve() {
   const s = state.session;
   const r = await api("POST", `/api/session/${s.session_code}/approve`, { version: s.version, card: state.selectedCard });
+  state.exerciseResult = null;
   handleDecisionResponse(r);
 }
 
@@ -421,6 +508,8 @@ $("unreadable").addEventListener("click", () => {
 });
 
 $("approveBtn").addEventListener("click", approve);
+$("proposeBtn").addEventListener("click", proposeExercises);
+$("defaultExerciseBtn").addEventListener("click", () => chooseExercise(null));
 $("printBtn").addEventListener("click", preparePrint);
 
 for (const id of ["sessionCode", "question"]) {

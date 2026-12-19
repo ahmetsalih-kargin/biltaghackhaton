@@ -12,8 +12,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import cards_data, engine_bridge, session_store, vlm_reader
-from app.schemas import Approval, LinesUpdate, RationaleUpdate, ReadResponse, StartSession
+from app import cards_data, engine_bridge, exercise_gen, session_store, vlm_reader
+from app.schemas import (Approval, ExerciseChoice, ExerciseRequest, LinesUpdate, RationaleUpdate,
+                         ReadResponse, StartSession)
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -161,6 +162,32 @@ def approve(code: str, body: Approval):
     if isinstance(result, dict):
         log.info("approve session=%s version=%d card=%s", result["session_code"], result["version"], result["selected_card"])
     return result
+
+
+@app.post("/api/session/{code}/exercises")
+async def propose_exercises(code: str, body: ExerciseRequest):
+    """Üret → Doğrula: model önerir, kurallar doğrular, cevabı Fraction hesaplar."""
+    try:
+        card, question = session_store.exercise_context(code, body.version)
+    except session_store.Conflict as exc:
+        return JSONResponse(status_code=409, content={"detail": str(exc), "session": exc.session.public()})
+    except session_store.Invalid as exc:
+        return _error(400, str(exc))
+    except KeyError:
+        return _error(404, "Oturum bulunamadı.")
+
+    result = await run_in_threadpool(exercise_gen.propose, card, code.upper(), question)
+    valid = [p for p in result["proposals"] if p["valid"]]
+    stored = _session_call(session_store.store_proposals, code, body.version, valid)
+    if not isinstance(stored, dict):
+        return stored  # Model çalışırken satır değişti → 409; öneriler atıldı
+    # Arayüz elenen önerileri de görsün (demo: "biri doğrulamadan geçmedi"); seçim yalnızca geçenlerden.
+    return {**result, "session": stored}
+
+
+@app.post("/api/session/{code}/exercise-choice")
+def choose_exercise(code: str, body: ExerciseChoice):
+    return _session_call(session_store.choose_exercise, code, body.version, body.index)
 
 
 @app.get("/api/session/{code}/print")

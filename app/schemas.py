@@ -35,6 +35,15 @@ class Approval(BaseModel):
     card: str
 
 
+class ExerciseRequest(BaseModel):
+    version: int
+
+
+class ExerciseChoice(BaseModel):
+    version: int
+    index: int | None = None  # None: yapraktaki varsayılan soruya dön
+
+
 class ReadResponse(BaseModel):
     status: ReadStatus
     request_version: int

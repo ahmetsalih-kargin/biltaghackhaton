@@ -41,6 +41,9 @@ class Session:
     approved_version: int | None = None
     selected_card: str | None = None
     photo_status: str | None = None  # Fotoğraf denendiyse sonucu (ok/unreadable/quota/...)
+    exercise_proposals: list[dict] = field(default_factory=list)  # Yalnızca doğrulamadan geçenler
+    proposals_version: int | None = None
+    chosen_exercise: dict | None = None
 
     @property
     def printable(self) -> bool:
@@ -116,8 +119,15 @@ def set_lines(code: str, raw_lines: list[str], input_channel: str) -> Session:
         s.rationale_outcome = None
         s.approved_version = None
         s.selected_card = None
+        _clear_exercise(s)
         _decisions.pop(s.session_code, None)
         return s
+
+
+def _clear_exercise(s: Session) -> None:
+    s.exercise_proposals = []
+    s.proposals_version = None
+    s.chosen_exercise = None
 
 
 def _require_current(s: Session, version: int, action: str) -> None:
@@ -134,6 +144,7 @@ def set_rationale(code: str, version: int, outcome: str) -> Session:
         s.rationale_outcome = outcome
         s.approved_version = None  # Gerekçe değişirse onay da yeniden verilmeli
         s.selected_card = None
+        _clear_exercise(s)
         _decisions.pop(s.session_code, None)
         return s
 
@@ -150,6 +161,8 @@ def approve(code: str, version: int, card: str) -> Session:
             raise Invalid("Önce öğrencinin gerekçesini kaydedin.")
         if card in cards_data.CARDS and s.rationale_outcome != "confirmed_misconception":
             raise Invalid("Gerekçe 'aynı kuralı tekrarladı' değilken kişisel çalışma yaprağı seçilemez.")
+        if s.selected_card != card:
+            _clear_exercise(s)
         s.approved_version = s.version
         s.selected_card = card
         _decisions[s.session_code] = {
@@ -158,6 +171,73 @@ def approve(code: str, version: int, card: str) -> Session:
             "photo_failed": s.photo_status in PHOTO_FAILED,
         }
         return s
+
+
+def _require_approved_sheet(s: Session, version: int) -> None:
+    _require_current(s, version, "Alıştırma")
+    if s.approved_version != s.version:
+        raise Conflict("Önce bu sürümün kararını onaylayın.", s)
+    if s.selected_card not in cards_data.CARDS:
+        raise Invalid("Alıştırma yalnızca K1–K3 yaprakları için önerilir.")
+
+
+def exercise_context(code: str, version: int) -> tuple[str, str]:
+    """Öneri istemeden önce kontrol: (kart, soru)."""
+    with _lock:
+        s = _get(code)
+        _require_approved_sheet(s, version)
+        return s.selected_card, s.question_expr
+
+
+def store_proposals(code: str, version: int, valid_proposals: list[dict]) -> Session:
+    """Model çağrısı sürerken satır değiştiyse öneriler atılır (409)."""
+    with _lock:
+        s = _get(code)
+        _require_approved_sheet(s, version)
+        s.exercise_proposals = valid_proposals
+        s.proposals_version = version
+        s.chosen_exercise = None
+        return s
+
+
+def choose_exercise(code: str, version: int, index: int | None) -> Session:
+    with _lock:
+        s = _get(code)
+        _require_approved_sheet(s, version)
+        if index is None:
+            s.chosen_exercise = None  # Yapraktaki varsayılan soruya dön
+            return s
+        if s.proposals_version != version or not 0 <= index < len(s.exercise_proposals):
+            raise Invalid("Geçerli bir öneri seçin.")
+        s.chosen_exercise = s.exercise_proposals[index]
+        return s
+
+
+def _apply_exercise(sections: list[dict], key: list[str], ex: dict) -> tuple[list[dict], list[str]]:
+    """Seçilen alıştırmayı yapraktaki 'Şimdi kendin dene' bölümüne yerleştirir."""
+    from fractions import Fraction
+
+    total = Fraction(ex["answer"])
+    parts = max(ex["b"], ex["d"])
+    strips = [{"parts": parts, "shaded": [], "caption": "1. şerit" if total > 1 else ""}]
+    if total > 1:
+        strips.append({"parts": parts, "shaded": [], "caption": "2. şerit"})
+    lead = ex["context"] or f"{ex['expr']} işlemini çöz."
+    new_sec = {
+        "title": "Şimdi kendin dene",
+        "text": f"{lead} Sonucunu nasıl bulduğunu yaz veya öğretmenine anlat.",
+        "strips": strips,
+        "box": True,
+        "box_small": True,
+    }
+    sections = [new_sec if sec["title"] == "Şimdi kendin dene" else sec for sec in sections]
+    key = [
+        (f"3. adım (bağımsız, seçilen alıştırma): {ex['expr']} = {ex['answer']}"
+         + (f" = {ex['answer_mixed']}" if ex["answer_mixed"] != ex["answer"] else "")
+         + "; eşdeğer gösterimler kabul edilir.") if k.startswith("3. adım") else k
+        for k in key
+    ]
+    return sections, key
 
 
 def stats() -> dict:
@@ -190,6 +270,9 @@ def printable_payload(code: str, version: int) -> dict:
             raise Invalid("Bu karar için basılacak çalışma yaprağı yok.")
         card = cards_data.CARDS[s.selected_card]
         sheet = cards_data.SHEETS[s.selected_card]
+        sections, key = sheet["sections"], sheet["teacher_key"]
+        if s.chosen_exercise:
+            sections, key = _apply_exercise(sections, key, s.chosen_exercise)
         return {
             "session_code": s.session_code,
             "version": s.version,
@@ -198,13 +281,14 @@ def printable_payload(code: str, version: int) -> dict:
             "student_heading": f"Çalışma Yaprağı {s.selected_card} • Sürüm {s.version} • {card['student_title']}",
             "student_title": card["student_title"],
             "intro": sheet["intro"],
-            "sections": sheet["sections"],
+            "sections": sections,
             # Yalnızca öğretmen sayfasında gösterilir
             "teacher": {
                 "question_expr": s.question_expr,
                 "approved_lines": list(s.lines),
                 "teacher_label": card["teacher_label"],
-                "key": sheet["teacher_key"],
+                "key": key,
+                "exercise_source": (s.chosen_exercise or {}).get("source"),
                 "followup": cards_data.FOLLOWUP_QUESTION,
             },
         }

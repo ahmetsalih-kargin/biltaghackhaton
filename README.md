@@ -34,6 +34,8 @@ Copy-Item .env.example .env   # sonra .env içine GEMINI_API_KEY yazın
 | `POST /api/session/{code}/approve` | `{version, card}` — eski sürümse **409**; gerekçe "aynı kuralı tekrarladı" değilse K1–K3 seçilemez. |
 | `GET /api/session/{code}/print?version=N` | Güncel ve onaylı sürüm değilse **409** (yazdırma kilidi). |
 | `DELETE /api/session/{code}`, `POST /api/reset` | Oturum kapatma / demo sıfırlama (yalnızca bellek). |
+| `POST /api/session/{code}/exercises` | **Üret → Doğrula:** `{version}` — onaylı K1–K3 kararında Gemini alıştırma önerir; kurallar doğrular (kat payda, sade kesir, ≤12, kart hedefi, nötr metin, bağlam-sayı uyumu, öğrencinin kendi sorusu değil); cevabı Fraction hesaplar. Anahtar/kota/bağlantı yoksa `question_bank.json` veya kurallardan deterministik üretim. Model çalışırken satır değiştiyse öneriler atılır (409). |
+| `POST /api/session/{code}/exercise-choice` | `{version, index}` — seçilen öneri yapraktaki "Şimdi kendin dene" bölümüne ve öğretmen anahtarına yerleşir; `index: null` varsayılana döner. |
 | `GET /api/stats` | Anonim eşit erişim sayacı: karar alan öğrenci, kart dağılımı, giriş yolu, fotoğrafı okunamayıp elle tamamlanan / bekleyen. |
 | `GET /sheet?code=A07&version=N&view=student\|teacher\|board` | Çalışma yaprağı: tek sayfa A4 öğrenci sayfası, ayrı öğretmen anahtarı, tahta modu. Her açılışta ve yazdırmadan hemen önce kilit yeniden kontrol edilir. |
 
