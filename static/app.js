@@ -210,7 +210,7 @@ async function persistLines(seq) {
 const ADD_RE = /^\s*(\d{1,3})\s*\/\s*(\d{1,3})\s*\+\s*(\d{1,3})\s*\/\s*(\d{1,3})\s*$/;
 
 // Defterdeki soru numarası ("1)", "2.", "a)") işlemin parçası değildir (sunucudaki strip_numbering ile aynı)
-const NUMBERING_RE = /^\s*(?:\(\s*\d{1,2}\s*\)|\d{1,2}\s*[).:-]|[a-hA-H]\s*[).])\s*/;
+const NUMBERING_RE = /^ *(?:\( *\d{1,2} *\)|\d{1,2} *[).:-]|[a-hA-H] *[).]) *(?=[0-9(])/;
 
 function addOperands(text) {
   const m = ADD_RE.exec(String(text || "").replace(NUMBERING_RE, "").split("=")[0]);
@@ -236,7 +236,10 @@ function renderItems(s, cfg) {
     const li = document.createElement("li");
     li.className = "item-" + p.toLowerCase();
     const head = document.createElement("strong");
-    head.textContent = `Soru ${idx + 1} · ${it.question_expr} — ${label}`;
+    const number = it.label || String(idx + 1);
+    head.textContent = it.question_expr === "desteklenmeyen tip"
+      ? `Soru ${number} · Desteklenmeyen işlem türü — öğretmen değerlendirmeli`
+      : `Soru ${number} · ${it.question_expr} — ${label}`;
     const lines = document.createElement("span");
     lines.className = "item-lines";
     lines.textContent = it.lines.join("  ");
@@ -247,7 +250,7 @@ function renderItems(s, cfg) {
 
 function questionMismatch() {
   const s = state.session;
-  if (!s || state.dirty) return null;
+  if (!s || state.dirty || s.diagnosis.paper_question) return null;
   if (s.items && s.items.length > 1) return null; // Toplu soruda her soru kendi işlemine göre değerlendirilir
   const seen = addOperands(currentLines()[0]);
   const selected = addOperands($("question").value);
@@ -348,7 +351,10 @@ function renderDecision() {
     : pattern === "DOGRU" ? "Doğru" : pattern === "BELIRSIZ" ? "Belirsiz"
     : (cfg && cfg.cards[pattern] ? `${pattern} · ${cfg.cards[pattern].teacher_label}` : pattern);
   $("engineTag").innerHTML = s && s.diagnosis.engine === "stub" ? '<span class="tag">geçici kural motoru</span>' : "";
-  $("patternReason").textContent = s ? (s.diagnosis.reason || "") : "";
+  const paperQuestion = s?.diagnosis.paper_question;
+  $("patternReason").textContent = s
+    ? (paperQuestion ? "Kâğıttaki soru · " + paperQuestion + " — " : "") + (s.diagnosis.reason || "")
+    : "";
   renderItems(s, cfg);
   renderQuestionHint();
   $("teacherQuestion").textContent = s ? s.teacher_question : "";

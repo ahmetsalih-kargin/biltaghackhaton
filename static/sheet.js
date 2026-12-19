@@ -74,8 +74,12 @@ function render() {
     // Toplu soru: soru başına satırlar ve kural sonucu (durum sözcükle)
     const word = { DOGRU: "doğru", BELIRSIZ: "belirsiz" };
     $("tQuestion").textContent = `Kâğıtta ${t.items.length} soru`;
-    t.items.forEach((it) => $("tLines").append(
-      el("li", "", `${it.lines.join(" ")}  ·  ${word[it.pattern] || it.pattern}`)));
+    $("tLines").style.listStyle = "none";
+    t.items.forEach((it, idx) => {
+      const label = it.label || (idx + 1) + ")";
+      const result = it.question_expr === "desteklenmeyen tip" ? "desteklenmeyen işlem türü" : word[it.pattern] || it.pattern;
+      $("tLines").append(el("li", "", `${label} ${it.lines.join(" ")}  ·  ${result}`));
+    });
   } else {
     $("tQuestion").textContent = `Soru: ${t.question_expr}`;
     t.approved_lines.forEach((ln) => $("tLines").append(el("li", "", ln)));
