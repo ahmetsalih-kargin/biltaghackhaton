@@ -236,7 +236,8 @@ function renderItems(s, cfg) {
     const li = document.createElement("li");
     li.className = "item-" + p.toLowerCase();
     const head = document.createElement("strong");
-    const number = it.label || String(idx + 1);
+    // Kâğıttaki numara başlıkta noktalamasız gösterilir: "1)" -> "1", "(2)" -> "2", "a)" -> "a"
+    const number = String(it.label || "").replace(/[().:\-\s]/g, "") || String(idx + 1);
     head.textContent = it.question_expr === "desteklenmeyen tip"
       ? `Soru ${number} · Desteklenmeyen işlem türü — öğretmen değerlendirmeli`
       : `Soru ${number} · ${it.question_expr} — ${label}`;
