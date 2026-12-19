@@ -1,0 +1,22 @@
+# Gizli anahtarlar ASLA depoya girmez
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Test görselleri depoya girmez (kurmaca da olsa el yazısı içerir).
+# Hash manifesti (eval/manifest_sha256.txt) depoya girer, görsellerin kendisi girmez.
+eval/images/
+*.jpg
+*.jpeg
+*.png
+*.heic
+
+# Editör / sistem
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

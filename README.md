@@ -1,0 +1,44 @@
+# KâğıtKöprü AI
+
+Öğrencinin kâğıttaki kesir toplama çözümünü, öğretmen onayıyla aynı gün kişisel bir çalışma yaprağına dönüştüren prototip. BİLTAG Hackathon 2026 ("Eğitim Eşitliğinde Yapay Zekâ") için etkinlik sırasında geliştirilmektedir.
+
+**İlke:** Model satırları okur, kurallar (`fractions.Fraction`) hesaplar, öğretmen onaylar.
+
+## Kurulum (Windows, PowerShell)
+
+```powershell
+py -3.13 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+Copy-Item .env.example .env   # sonra .env içine GEMINI_API_KEY yazın
+```
+
+## Çalıştırma
+
+```powershell
+.venv\Scripts\uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+- Dizüstünde: `http://localhost:8000`
+- Telefondan (aynı hotspot): `http://<dizüstünün-IP-adresi>:8000` (IP için `ipconfig`). Windows Güvenlik Duvarı ilk açılışta izin isteyebilir; yalnızca **Özel ağ** için izin verin.
+
+## Uç noktalar
+
+| Yol | Açıklama |
+| :--- | :--- |
+| `GET /api/health` | Gemini anahtarı tanımlı mı, hangi model, hangi satır filtresi (stub / security_guard). |
+| `POST /api/read?request_version=N` | Ham gövde `image/jpeg` veya `image/png`, en fazla 2 MB (aşarsa 413). Görsel yalnızca bellekte işlenir. |
+
+`status` değerleri: `ok`, `unreadable`, `quota` (429), `unavailable`, `not_configured`. Son dördünde arayüz elle girişe yönlendirir.
+
+## Dosya sahipliği (plan §8)
+
+- **Ahmet:** `app/main.py`, `app/schemas.py`, `app/vlm_reader.py`, `app/engine_bridge.py`, `app/exercise_gen.py`, `app/cards_data.py`, `static/*`, `README.md`
+- **Rabia:** `app/fraction_engine.py`, `app/security_guard.py`, `app/question_bank.json`, `tests/*`, `eval/*` (`eval/timing.csv` hariç), `docs/*`
+
+`app/engine_bridge.py`, Rabia'nın fonksiyonları yazılana kadar aynı imzalı geçici sürümleri kullanır. Gerçek fonksiyon eklendiğinde otomatik olarak ona geçer.
+
+## Veri ilkeleri
+
+- Ham görsel diske ve loga yazılmaz; loglarda yalnızca sayılar tutulur.
+- Gemini ücretsiz katmanında gönderilen içerik ürün iyileştirmede kullanılabilir. Bu yüzden yalnızca kurmaca, isimsiz kâğıtlar kullanılır.
+- `.env` ve test görselleri depoya girmez (`.gitignore`).
