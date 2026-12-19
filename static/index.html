@@ -64,8 +64,35 @@
             <button id="unreadable" type="button" class="secondary">Okunamadı</button>
           </div>
           <p id="readInfo" class="muted"></p>
+          <p class="muted">Sürüm: <strong id="versionLabel">—</strong> <span id="saveState"></span></p>
         </div>
       </div>
+    </section>
+
+    <!-- Adım 3: Gerekçeyi sor -->
+    <section class="card" aria-labelledby="s3">
+      <h2 id="s3"><span class="step">3</span> Gerekçeyi sor</h2>
+      <p>Aday örüntü: <strong id="patternLabel">—</strong> <span id="engineTag"></span></p>
+      <p id="patternReason" class="muted"></p>
+      <blockquote id="teacherQuestion" class="quote">—</blockquote>
+      <p class="hint">Öğrencinin cevabını dinleyin ve en yakın gerekçeyi seçin. Tek cevapla kesin etiket verilmez.</p>
+      <div id="rationaleButtons" class="choice-row"></div>
+    </section>
+
+    <!-- Adım 4: Karar ver -->
+    <section class="card" aria-labelledby="s4">
+      <h2 id="s4"><span class="step">4</span> Karar ver</h2>
+      <div id="cardChoices" class="choice-row"></div>
+      <p class="hint" id="cardHint"></p>
+      <button id="approveBtn" type="button" disabled>Onayla</button>
+      <p id="approvalState" class="muted">Onay yok.</p>
+    </section>
+
+    <!-- Adım 5: Çalışma yaprağı -->
+    <section class="card" aria-labelledby="s5">
+      <h2 id="s5"><span class="step">5</span> Çalışma yaprağı</h2>
+      <button id="printBtn" type="button" disabled>Çalışma yaprağını hazırla</button>
+      <p id="printState" class="muted">Yazdırma kilitli: güncel sürüm onaylanmadı.</p>
     </section>
 
     <button id="reset" type="button" class="ghost">Ekranı temizle</button>

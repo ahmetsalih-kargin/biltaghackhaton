@@ -27,15 +27,22 @@ Copy-Item .env.example .env   # sonra .env içine GEMINI_API_KEY yazın
 | :--- | :--- |
 | `GET /api/health` | Gemini anahtarı tanımlı mı, hangi model, hangi satır filtresi (stub / security_guard). |
 | `POST /api/read?request_version=N` | Ham gövde `image/jpeg` veya `image/png`, en fazla 2 MB (aşarsa 413). Görsel yalnızca bellekte işlenir. |
+| `GET /api/config` | Soru ailesi, 4 hazır gerekçe, kart başlıkları. |
+| `POST /api/session` | `{session_code: "A07", question_expr}` ile oturum açar (kod: harf + 2 rakam; isim yazılamaz). |
+| `PUT /api/session/{code}/lines` | Satırları kaydeder: **sürüm +1, gerekçe/kart/onay düşer**, teşhis yeniden hesaplanır. |
+| `POST /api/session/{code}/rationale` | `{version, outcome}` — eski sürümse **409**. |
+| `POST /api/session/{code}/approve` | `{version, card}` — eski sürümse **409**; gerekçe "aynı kuralı tekrarladı" değilse K1–K3 seçilemez. |
+| `GET /api/session/{code}/print?version=N` | Güncel ve onaylı sürüm değilse **409** (yazdırma kilidi). |
+| `DELETE /api/session/{code}`, `POST /api/reset` | Oturum kapatma / demo sıfırlama (yalnızca bellek). |
 
 `status` değerleri: `ok`, `unreadable`, `quota` (429), `unavailable`, `not_configured`. Son dördünde arayüz elle girişe yönlendirir.
 
 ## Dosya sahipliği (plan §8)
 
-- **Ahmet:** `app/main.py`, `app/schemas.py`, `app/vlm_reader.py`, `app/engine_bridge.py`, `app/exercise_gen.py`, `app/cards_data.py`, `static/*`, `README.md`
+- **Ahmet:** `app/main.py`, `app/schemas.py`, `app/session_store.py`, `app/vlm_reader.py`, `app/engine_bridge.py`, `app/exercise_gen.py`, `app/cards_data.py`, `static/*`, `README.md`
 - **Rabia:** `app/fraction_engine.py`, `app/security_guard.py`, `app/question_bank.json`, `tests/*`, `eval/*` (`eval/timing.csv` hariç), `docs/*`
 
-`app/engine_bridge.py`, Rabia'nın fonksiyonları yazılana kadar aynı imzalı geçici sürümleri kullanır. Gerçek fonksiyon eklendiğinde otomatik olarak ona geçer.
+`app/engine_bridge.py`, Rabia'nın fonksiyonları yazılana kadar aynı imzalı geçici sürümleri kullanır. Gerçek fonksiyon eklendiğinde otomatik olarak ona geçer. Geçici `diagnose` teşhis uydurmaz: her zaman `BELIRSIZ` döner ve kartı öğretmen seçer. Rabia `app/fraction_engine.py` içine `diagnose(question_expr, lines)` yazdığında (plan §8.2) gerçek teşhis devreye girer.
 
 ## Veri ilkeleri
 

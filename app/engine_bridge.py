@@ -6,10 +6,14 @@ fonksiyonu yazdığı anda bu köprü otomatik olarak onu kullanır; burada değ
 """
 import re
 
-try:  # Rabia'nın dosyası henüz yoksa sorun değil
+try:  # Rabia'nın dosyaları henüz yoksa sorun değil
     from app import security_guard as _sg
 except ImportError:
     _sg = None
+try:
+    from app import fraction_engine as _fe
+except ImportError:
+    _fe = None
 
 # GEÇİCİ: Yalnızca rakam, / + = ( ) boşluk ve 'tam' sözcüğü.
 _STUB_ALLOWED = re.compile(r"^(?:[0-9/+=() ]|tam)+$")
@@ -35,3 +39,22 @@ def sanitize_lines(raw_lines: list[str]) -> tuple[list[str], list[str]]:
 
 def using_stub() -> bool:
     return getattr(_sg, "sanitize_lines", None) is None
+
+
+def diagnose(question_expr: str, lines: list[str]) -> dict:
+    """Rabia'nın fraction_engine.diagnose fonksiyonunu çağırır; yoksa dürüst bir GEÇİCİ sonuç döner.
+
+    Geçici sürüm teşhis UYDURMAZ: her zaman BELIRSIZ döner, kartı öğretmen elle seçer.
+    """
+    fn = getattr(_fe, "diagnose", None)
+    if fn is None or not lines:
+        reason = ("Satır yok." if not lines
+                  else "Kural motoru henüz bağlanmadı; kartı öğretmen seçer.")
+        return {"pattern": "BELIRSIZ", "reason": reason, "final_value": None, "engine": "stub"}
+    d = fn(question_expr, lines)
+    return {
+        "pattern": getattr(d, "pattern", "BELIRSIZ"),
+        "reason": getattr(d, "reason", ""),
+        "final_value": getattr(d, "final_value", None),
+        "engine": "fraction_engine",
+    }

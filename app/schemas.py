@@ -14,6 +14,26 @@ class VlmResult(BaseModel):
 ReadStatus = Literal["ok", "unreadable", "quota", "unavailable", "not_configured"]
 
 
+class StartSession(BaseModel):
+    session_code: str = Field(max_length=8)
+    question_expr: str = Field(max_length=32)
+
+
+class LinesUpdate(BaseModel):
+    lines: list[str] = Field(max_length=20)
+    input_channel: Literal["photo", "manual"] = "manual"
+
+
+class RationaleUpdate(BaseModel):
+    version: int
+    outcome: str
+
+
+class Approval(BaseModel):
+    version: int
+    card: str
+
+
 class ReadResponse(BaseModel):
     status: ReadStatus
     request_version: int

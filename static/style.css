@@ -51,5 +51,11 @@ summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 .banner { margin: 12px auto 0; max-width: 960px; padding: 10px 14px; border-radius: 8px;
   background: var(--warn-bg); color: var(--warn-ink); }
 .banner.err { background: var(--err-bg); color: var(--err-ink); }
+.choice-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.choice { background: #e7edf2; color: var(--ink); border: 2px solid transparent; }
+.choice[aria-pressed="true"] { border-color: var(--accent); background: #dff1ec; font-weight: 600; }
+.quote { margin: 8px 0; padding: 10px 14px; border-left: 4px solid var(--accent); background: #f2f8f6; font-size: 1.05rem; }
+.ok-text { color: var(--accent); font-weight: 600; }
+.lock-text { color: var(--err-ink); font-weight: 600; }
 .tag { display: inline-block; font-size: .75rem; padding: 2px 8px; border-radius: 4px;
   background: var(--warn-bg); color: var(--warn-ink); margin-left: 6px; }

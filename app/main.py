@@ -12,8 +12,8 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import engine_bridge, vlm_reader
-from app.schemas import ReadResponse
+from app import cards_data, engine_bridge, session_store, vlm_reader
+from app.schemas import Approval, LinesUpdate, RationaleUpdate, ReadResponse, StartSession
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -101,6 +101,88 @@ async def read_image(
         resp.status, image_bytes, len(resp.lines), resp.rejected_line_count, resp.elapsed_ms,
     )
     return resp
+
+
+# ---------- Oturum, sürüm ve onay kilidi (A5) ----------
+
+def _session_call(fn, *args):
+    try:
+        return fn(*args).public()
+    except session_store.Conflict as exc:
+        return JSONResponse(status_code=409, content={"detail": str(exc), "session": exc.session.public()})
+    except session_store.Invalid as exc:
+        return _error(400, str(exc))
+    except KeyError:
+        return _error(404, "Oturum bulunamadı; çözümü yeniden başlatın.")
+
+
+@app.get("/api/config")
+def config():
+    return {
+        "questions": cards_data.QUESTIONS,
+        "rationale_outcomes": cards_data.RATIONALE_OUTCOMES,
+        "cards": {k: {"teacher_label": v["teacher_label"], "student_title": v["student_title"]}
+                  for k, v in cards_data.CARDS.items()},
+    }
+
+
+@app.post("/api/session")
+def start_session(body: StartSession):
+    return _session_call(session_store.start, body.session_code, body.question_expr)
+
+
+@app.get("/api/session/{code}")
+def get_session(code: str):
+    return _session_call(session_store.get, code)
+
+
+@app.put("/api/session/{code}/lines")
+def update_lines(code: str, body: LinesUpdate):
+    result = _session_call(session_store.set_lines, code, [ln[:80] for ln in body.lines], body.input_channel)
+    if isinstance(result, dict):
+        log.info("lines session=%s version=%d lines=%d pattern=%s",
+                 result["session_code"], result["version"], len(result["lines"]), result["diagnosis"]["pattern"])
+    return result
+
+
+@app.post("/api/session/{code}/rationale")
+def set_rationale(code: str, body: RationaleUpdate):
+    return _session_call(session_store.set_rationale, code, body.version, body.outcome)
+
+
+@app.post("/api/session/{code}/approve")
+def approve(code: str, body: Approval):
+    result = _session_call(session_store.approve, code, body.version, body.card)
+    if isinstance(result, dict):
+        log.info("approve session=%s version=%d card=%s", result["session_code"], result["version"], result["selected_card"])
+    return result
+
+
+@app.get("/api/session/{code}/print")
+def print_sheet(code: str, version: int = Query(..., ge=0)):
+    try:
+        return session_store.printable_payload(code, version)
+    except session_store.Conflict as exc:
+        log.info("print BLOCKED session=%s requested=%d current=%d", exc.session.session_code, version, exc.session.version)
+        return JSONResponse(status_code=409, content={"detail": str(exc), "session": exc.session.public()})
+    except session_store.Invalid as exc:
+        return _error(400, str(exc))
+    except KeyError:
+        return _error(404, "Oturum bulunamadı.")
+
+
+@app.delete("/api/session/{code}")
+def close_session(code: str):
+    try:
+        session_store.close(code)
+    except session_store.Invalid as exc:
+        return _error(400, str(exc))
+    return {"closed": True}
+
+
+@app.post("/api/reset")
+def reset_demo():
+    return {"cleared_sessions": session_store.reset_all()}
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
