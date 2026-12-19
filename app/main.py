@@ -227,7 +227,7 @@ def config():
 
 @app.post("/api/session")
 def start_session(body: StartSession):
-    return _session_call(session_store.start, body.session_code, body.question_expr, body.photo_status)
+    return _session_call(session_store.start, body.session_code, body.question_expr, body.photo_status, body.batch)
 
 
 @app.get("/api/stats")

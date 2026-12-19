@@ -165,6 +165,8 @@ function linesChanged() {
 }
 
 function saveLines() {
+  clearTimeout(state.saveTimer);
+  state.saveTimer = null;
   if (!state.session) return;
   const seq = ++state.saveSeq;
   state.dirty = true;

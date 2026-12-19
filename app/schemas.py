@@ -18,6 +18,7 @@ ReadStatus = Literal["ok", "unreadable", "quota", "unavailable", "not_configured
 
 
 class StartSession(BaseModel):
+    batch: bool = False
     session_code: str = Field(max_length=8)
     question_expr: str = Field(max_length=32)
     photo_status: Literal["ok", "unreadable", "quota", "unavailable", "not_configured"] | None = None

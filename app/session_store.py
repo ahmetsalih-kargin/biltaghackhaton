@@ -108,7 +108,7 @@ def _get(code: str) -> Session:
     return session
 
 
-def start(code: str, question_expr: str, photo_status: str | None = None) -> dict:
+def start(code: str, question_expr: str, photo_status: str | None = None, batch: bool = False) -> dict:
     code = _check_code(code)
     if question_expr not in cards_data.QUESTIONS:
         raise Invalid("Bu soru desteklenen soru ailesinde değil.")
@@ -116,6 +116,19 @@ def start(code: str, question_expr: str, photo_status: str | None = None) -> dic
         raise Invalid("Bilinmeyen fotoğraf durumu.")
     with _lock:
         _expire_idle()
+        if batch:
+            # Seçim ve kayıt aynı kilitte. Kapanmış onaylı oturumların sayacını da koru.
+            for letter in "TUVWXYZABCDEFGHIJKLMNOPQRS":
+                for number in range(1, 100):
+                    candidate = f"{letter}{number:02}"
+                    if candidate not in _sessions and candidate not in _decisions:
+                        code = candidate
+                        break
+                else:
+                    continue
+                break
+            else:
+                raise Invalid("Boş tarama kodu kalmadı.")
         if code not in _sessions and len(_sessions) >= MAX_SESSIONS:
             raise Invalid("Çok fazla açık oturum; demoyu sıfırlayın.")
         version = _versions.get(code, -1) + 1

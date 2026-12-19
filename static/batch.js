@@ -4,7 +4,7 @@
 // Sunucuda yeni uç nokta yok; app.js'teki küçültme, üstveri silme, okuma ve oturum işlevleri kullanılır.
 "use strict";
 
-const batch = { items: [], running: false, stop: false, current: -1 };
+const batch = { items: [], running: false, stop: false, current: -1, navigation: 0, nextRead: 0 };
 
 function batchApproved(it) {
   const s = it.session;
@@ -35,7 +35,7 @@ function renderBatchNav() {
   $("batchNext").disabled = next === -1 || next === batch.current;
   $("batchNext").textContent = next === -1 || next === batch.current ? "Sırada başka kâğıt yok" : `Sıradaki: ${batch.items[next].code} →`;
 }
-const BATCH_MAX = 40;          // T01–T40
+const BATCH_MAX = 40;
 const BATCH_GAP_MS = 5500;     // Sunucudaki dakikada 12 model çağrısı sınırının altında kalır
 
 const BATCH_STATUS = {
@@ -43,8 +43,6 @@ const BATCH_STATUS = {
   quota: "kota doldu — tekrar okuyun", unavailable: "okuma kullanılamıyor — elle girin",
   not_configured: "anahtar yok — elle girin", error: "hata",
 };
-
-function batchCode(i) { return "T" + String(i + 1).padStart(2, "0"); }
 
 function batchPatternText(s) {
   if (!s || !s.lines || !s.lines.length) return "";
@@ -65,14 +63,15 @@ function renderBatch() {
   $("batchInfo").textContent = batch.items.length
     ? `${done}/${batch.items.length} sayfa işlendi · ${approved} karar onaylandı` + (batch.running ? " · okuma sürüyor…" : "")
     : "";
-  $("batchStop").hidden = !batch.running;
+  $("batchStop").hidden = !batch.running || batch.stop;
+  $("batchResume").hidden = batch.running || !batch.items.some(x => x.state === "waiting");
   $("batchClear").hidden = batch.running || !batch.items.length;
   $("batchFiles").disabled = batch.items.length >= BATCH_MAX;  // Okuma sürerken de sayfa eklenebilir
   batch.items.forEach((it, i) => {
     const li = document.createElement("li");
     li.className = "batch-" + it.state;
     const head = document.createElement("strong");
-    head.textContent = `${it.code} · ${it.name}`;
+    head.textContent = `${it.code || "Sayfa " + (i + 1)} · ${it.name}`;
     const info = document.createElement("span");
     const s = it.session;
     const isApproved = batchApproved(it);
@@ -90,7 +89,7 @@ function renderBatch() {
       open.addEventListener("click", () => batchOpen(i));
       actions.append(open);
     }
-    if (!batch.running && ["quota", "error", "unavailable"].includes(it.state) && (it.blob || it.file)) {
+    if (!batch.running && !it.session?.lines.length && ["quota", "error", "unavailable"].includes(it.state) && (it.blob || it.file)) {
       const retry = document.createElement("button");
       retry.type = "button";
       retry.className = "ghost";
@@ -118,8 +117,9 @@ async function batchReadOne(it, question) {
   if (res.status === 401) { location.href = "/pin"; throw new Error("PIN gerekli"); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-  const s = await api("POST", "/api/session", { session_code: it.code, question_expr: question, photo_status: data.status });
+  const s = await api("POST", "/api/session", { batch: true, session_code: "T01", question_expr: question, photo_status: data.status });
   if (!s.ok) throw new Error(s.data.detail || "oturum açılamadı");
+  it.code = s.data.session_code;
   it.session = s.data;
   if (data.status === "ok" && data.lines && data.lines.length) {
     const r = await api("PUT", `/api/session/${it.code}/lines`,
@@ -139,7 +139,16 @@ async function batchRun() {
   renderBatch();
   let it;
   while (!batch.stop && (it = batch.items.find((x) => x.state === "waiting"))) {
-    const t0 = performance.now();
+    const wait = batch.nextRead - performance.now();
+    if (wait > 0) {
+      await new Promise(resolve => {
+        const timer = setTimeout(resolve, wait);
+        batch.wake = () => { clearTimeout(timer); resolve(); };
+      });
+      batch.wake = null;
+      if (batch.stop) break;
+    }
+    batch.nextRead = performance.now() + BATCH_GAP_MS;
     try {
       await batchReadOne(it, question);
     } catch (err) {
@@ -147,9 +156,6 @@ async function batchRun() {
       it.error = err && err.message ? err.message : "bilinmeyen hata";
     }
     renderBatch();
-    const more = batch.items.some((x) => x.state === "waiting");
-    const wait = BATCH_GAP_MS - (performance.now() - t0);
-    if (more && wait > 0 && !batch.stop) await new Promise((r) => setTimeout(r, wait));
   }
   batch.running = false;
   renderBatch();
@@ -163,15 +169,31 @@ function batchAdd(fileList) {
   const room = BATCH_MAX - batch.items.length;
   if (files.length > room) showBanner(`Sırada en fazla ${BATCH_MAX} sayfa olabilir; ${Math.max(0, room)} sayfa eklendi.`);
   files.slice(0, Math.max(0, room)).forEach((f) => {
-    batch.items.push({ file: f, blob: null, name: f.name || "foto.jpg", code: batchCode(batch.items.length),
+    batch.items.push({ file: f, blob: null, name: f.name || "foto.jpg", code: null,
       state: "waiting", session: null });
   });
   renderBatch();
-  batchRun();
+  if (!batch.stop) batchRun();
 }
 
-function batchClear() {
+async function batchSaved() {
+  if (state.dirty && state.saveTimer) saveLines();
+  await state.queue;
+  return !state.dirty;
+}
+
+async function batchClear() {
   if (batch.running) return;
+  const nav = ++batch.navigation;
+  if (!await batchSaved() || nav !== batch.navigation || batch.running) return;
+  if (state.session && batch.items.some(it => it.code === state.session.session_code)) {
+    bumpVersion();
+    clearSolution();
+    $("manualText").value = "";
+    $("sessionCode").value = "";
+    if (timing.active) timingStopUI("Ölçüm iptal edildi.");
+  }
+  batch.stop = false;
   batch.items = [];
   batch.current = -1;
   renderBatch();
@@ -181,7 +203,12 @@ function batchClear() {
 // Kâğıdı ana akışta aç: satırlar, önizleme ve karar adımları sunucudaki güncel oturumdan gelir.
 async function batchOpen(i) {
   const it = batch.items[i];
+  const nav = ++batch.navigation;
+  if (!it?.session || !await batchSaved() || nav !== batch.navigation) return;
+  const version = state.requestVersion;
+  const code = it.code;
   const r = await api("GET", `/api/session/${it.code}`);
+  if (nav !== batch.navigation || state.dirty || version !== state.requestVersion || code !== it.code) return;
   if (!r.ok) { showBanner(r.data.detail || "Oturum bulunamadı (süresi dolmuş olabilir).", "err"); return; }
   bumpVersion();
   clearSolution();
@@ -231,4 +258,10 @@ $("batchBack").addEventListener("click", () => {
   $("batchBox").open = true;
   $("batchBox").scrollIntoView({ behavior: "smooth", block: "start" });
 });
-$("batchStop").addEventListener("click", () => { batch.stop = true; $("batchInfo").textContent += " · durduruluyor…"; });
+$("batchStop").addEventListener("click", () => {
+  batch.stop = true;
+  batch.wake?.();
+  $("batchStop").hidden = true;
+  $("batchInfo").textContent += " · durduruluyor…";
+});
+$("batchResume").addEventListener("click", batchRun);

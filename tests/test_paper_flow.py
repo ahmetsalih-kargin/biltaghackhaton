@@ -22,6 +22,33 @@ def save(client, lines):
     return client.put(path+"/M11/lines", json={"lines":lines,"version":v}).json()
 
 
+def test_batch_preserves_open_and_closed_decisions(client):
+    path = "/api/session"
+    body = {"session_code": "T01", "question_expr": "3/4 + 1/2", "batch": True}
+    first = client.post(path, json=body).json()
+    assert first["session_code"] == "T01"
+    written = session_store.set_lines("T01", ["3/4 + 1/2 = 4/6"], "photo", first["version"])
+    reason = session_store.set_rationale("T01", written["version"], "confirmed_misconception")
+    approved = session_store.approve("T01", reason["version"], "K1")
+    assert client.post(path, json=body).json()["session_code"] == "T02"
+    assert client.get(path + "/T01").json() == approved
+    session_store.close("T01")
+    assert client.post(path, json=body).json()["session_code"] == "T03"
+
+
+def test_concurrent_batch_codes(client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    session_store.start("T01", "3/4 + 1/2")
+    def reserve(_):
+        return session_store.start("T01", "3/4 + 1/2", batch=True)["session_code"]
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        codes = list(pool.map(reserve, range(100)))
+    assert len(set(codes)) == 100
+    assert "T01" not in codes and "U01" in codes
+
+
 @pytest.mark.parametrize("label", ["1)", "(2)", "2.", "3:", "4-", "a)", "b."])
 def test_labels_in_both_routes(client, monkeypatch, label):
     valid = [label+" 1/3 + 1/6 = 2/9", "8) 1/2 + 1/4 = 2/4"]
