@@ -112,7 +112,8 @@ def diagnose(question_expr: str, lines: list[str]) -> Diagnosis:
         return Diagnosis("BELIRSIZ", "Birden fazla kural eşleşti. İşlem sırasını sorun.", final)
     if not matches:
         return Diagnosis("BELIRSIZ", "Sonuç tanımlı kurallarla eşleşmedi.", final)
-    if not has_work and (len(steps) == 1 or result.denominator == 1):
+    direct_equal_sum = b == d and result == total and len(steps) == 2 and _operands(steps[0]) == question
+    if not has_work and (len(steps) == 1 or (result.denominator == 1 and not direct_equal_sum)):
         return Diagnosis("BELIRSIZ", "Ara adım görülmüyor. İşlem sırasını sorun.", final)
     code, reason = matches[0]
     return Diagnosis(code, reason, final)

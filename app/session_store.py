@@ -226,7 +226,7 @@ def exercise_context(code: str, version: int) -> tuple[str, str]:
     with _lock:
         s = _get(code)
         _require_approved_sheet(s, version)
-        return s.selected_card, s.question_expr
+        return s.selected_card, s.diagnosis.get("paper_question", s.question_expr)
 
 
 def store_proposals(code: str, version: int, valid_proposals: list[dict], *, expected_card: str | None = None) -> dict:
@@ -327,10 +327,10 @@ def printable_payload(code: str, version: int) -> dict:
             "sections": sections,
             # Yalnızca öğretmen sayfasında gösterilir
             "teacher": {
-                "question_expr": s.question_expr,
+                "question_expr": s.diagnosis.get("paper_question", s.question_expr),
                 "approved_lines": list(s.lines),
                 # Toplu soru: öğretmen anahtarında soru başına sonuç (tek soruda boş)
-                "items": [{"question_expr": i["question_expr"], "lines": list(i["lines"]),
+                "items": [{"question_expr": i["question_expr"], "lines": list(i["lines"]), "label": i["label"],
                            "pattern": i["diagnosis"]["pattern"]} for i in s.items],
                 "teacher_label": card["teacher_label"],
                 "key": key,

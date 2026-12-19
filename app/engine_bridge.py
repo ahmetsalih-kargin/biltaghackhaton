@@ -45,7 +45,7 @@ def _stub_sanitize_lines(raw_lines: list[str]) -> tuple[list[str], list[str]]:
     return accepted, rejected
 
 
-def sanitize_lines(raw_lines: list[str]) -> tuple[list[str], list[str]]:
+def _filter_math(raw_lines: list[str]) -> tuple[list[str], list[str]]:
     fn = getattr(_sg, "sanitize_lines", None)
     if fn is None:
         return _stub_sanitize_lines(raw_lines)
@@ -151,7 +151,33 @@ def _same_addition(x: tuple, y: tuple) -> bool:  # 1/4 + 1/2 ile 1/2 + 1/4 aynı
 
 # Defterde soru numarası: "1)", "2.", "3:", "(4)", "a)" … Gemini numarayı satıra yazar; kural motoru
 # "1) 3/4 + 1/2 = 4/6" satırını işlem olarak tanımaz (19 Aralık örnek kâğıt testi: 8/8 BELIRSIZ).
-_NUMBERING = re.compile(r"^\s*(?:\(\s*\d{1,2}\s*\)|\d{1,2}\s*[).:-]|[a-hA-H]\s*[).])\s*")
+_NUMBERING = re.compile(r"^ *(?:\( *[0-9]{1,2} *\)|[0-9]{1,2} *[).:-]|[a-hA-H] *[).]) *(?=[0-9(])")
+# Gemini bölmeyi iki noktayla da yazabiliyor. Soru etiketi önce ayrılır.
+_OTHER_OP = re.compile(r"(?<=[0-9]) *[-−×÷*xX:] *(?=[0-9])")
+
+
+def sanitize_lines(raw_lines: list[str]) -> tuple[list[str], list[str]]:
+    """Etiketi koru, işlem dışı içerik varsa tüm satırı reddet."""
+    accepted, rejected = [], []
+    for raw in raw_lines:
+        if not isinstance(raw, str):
+            rejected.append(raw)
+            continue
+        line = raw.strip(" ")
+        if not line:
+            continue
+        prefix = _NUMBERING.match(line)
+        body = line[prefix.end():] if prefix else line
+        if body.endswith("?") and body[:-1].rstrip(" ").endswith("="):
+            body = body[:-1]
+        # Desteklenmeyen işlemler öğretmene gösterilir. Her parça iki filtreden geçer.
+        parts = _OTHER_OP.split(body)
+        clean, bad = _filter_math(parts)
+        if bad or len(clean) != len(parts):
+            rejected.append(raw)
+            continue
+        accepted.append(re.sub(" +", " ", line))
+    return accepted, rejected
 
 
 def strip_numbering(line: str) -> tuple[str, bool]:
@@ -176,14 +202,17 @@ def split_problems(lines: list[str], known_questions) -> list[dict]:
     """
     known = [(q, _addition(q)) for q in known_questions]
     problems: list[dict] = []
+    has_labels = any(_NUMBERING.match(line) for line in lines)
     for line in lines:
         text, numbered = strip_numbering(line)
         continuation = text.startswith("=")
         segments = [s.strip() for s in text.removeprefix("=").split("=")]
         ops = None if continuation else _addition(segments[0])
         match = next((q for q, o in known if ops and o and _same_addition(ops, o)), None)
-        if numbered and not continuation:
-            problems.append({"question_expr": match or (_expr(ops) if ops else None), "lines": [text], "ended": False})
+        if numbered or (not problems and has_labels):
+            label = _NUMBERING.match(line)
+            problems.append({"question_expr": match or (_expr(ops) if ops else None), "lines": [text],
+                             "label": label.group().strip() if label else None, "ended": False})
         elif match and (not problems or problems[-1]["ended"]):
             problems.append({"question_expr": match, "lines": [text], "ended": False})
         elif problems:
@@ -194,7 +223,7 @@ def split_problems(lines: list[str], known_questions) -> list[dict]:
         problems[-1]["ended"] = bool(last) and "+" not in last
     if len(problems) < 2:
         return []
-    return [{"question_expr": p["question_expr"], "lines": p["lines"]} for p in problems]
+    return [{"question_expr": p["question_expr"], "lines": p["lines"], "label": p.get("label")} for p in problems]
 
 
 def tidy_for_diagnosis(lines: list[str]) -> list[str]:
@@ -238,11 +267,18 @@ def aggregate(items: list[dict]) -> dict:
 
 
 def diagnose_paper(question_expr: str, lines: list[str], known_questions) -> tuple[dict, list[dict]]:
-    """Tek soruysa (veya bölme güvenli değilse) eski yol: seçili soruya göre tek teşhis, items boş.
+    """Tek numaralı soruda yazılan işlem, numarasız tek soruda seçili soru kullanılır.
     Birden fazla soru varsa her soru kendi işlemine göre ayrı teşhis edilir; genel öneri aggregate()."""
     problems = split_problems(lines, known_questions)
     if not problems:
-        # Tek soru: numara ve sarkan '=' yalnızca teşhis için temizlenir (ekranda satır olduğu gibi kalır)
+        if lines and _NUMBERING.match(lines[0]):
+            ops = _addition(strip_numbering(lines[0])[0].split("=")[0])
+            expr = _expr(ops) if ops else None
+            decision = _diagnose_item(expr, lines)
+            decision["paper_question"] = expr or "desteklenmeyen tip"
+            return decision, []
+        if lines and (_OTHER_OP.search(lines[0]) or lines[0].split("=")[0].count("+") > 1):
+            return _diagnose_item(None, lines), []
         return diagnose(question_expr, tidy_for_diagnosis(lines)), []
     items = [{**p, "question_expr": p["question_expr"] or "desteklenmeyen tip",
               "diagnosis": _diagnose_item(p["question_expr"], p["lines"])} for p in problems]
