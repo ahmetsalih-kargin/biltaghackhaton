@@ -21,24 +21,25 @@ function ratio(part, total) {
   return `${part}/${total} (%${Math.round((100 * part) / total)})`;
 }
 
-const get = (obj, path) => path.split(".").reduce((o, k) => (o && k in o ? o[k] : undefined), obj);
+const get = (obj, path) => path.split(".").reduce((o, k) => (o && typeof o === "object" && k in o ? o[k] : undefined), obj);
 
 function renderBench(bench) {
   const grid = $("benchGrid");
   grid.innerHTML = "";
   const note = $("benchNote");
   note.hidden = bench.available;
-  if (!bench.available) note.textContent = bench.message;
+  if (!bench.available) note.textContent = "30 kâğıtlık ölçüm sonuçları henüz hazır değil.";
   const d = bench.available ? bench.data : {};
   grid.append(
     metric("1. Net okuma doğruluğu (düzeltme öncesi)", ratio(get(d, "net_reading.correct"), get(d, "net_reading.total")), "Hedef ≥ 11/12"),
     metric("2. Zor kâğıtlar: doğru okunan", ratio(get(d, "hard_papers.correct"), get(d, "hard_papers.total")),
       get(d, "hard_papers.total") ? `okunamadı: ${get(d, "hard_papers.unreadable") ?? "—"} · sessiz hata: ${get(d, "hard_papers.silent_error") ?? "—"}` : ""),
-    metric("3. Kenar notu yüzünden okuması değişen", ratio(get(d, "margin_note.changed"), get(d, "margin_note.total")),
-      get(d, "margin_note.total") ? `satırlara sızan: ${get(d, "margin_note.leaked") ?? "—"} · bayrak doğru: ${get(d, "margin_note.flag_ok") ?? "—"}` : "Hedef 0"),
-    metric("4. Sessiz hata (uyarısız yanlış okuma)", ratio(get(d, "silent_errors.count"), get(d, "silent_errors.total")), "Gizlenmeden tam adet"),
+    metric("3. Notlu ve maskeli okumaları farklı olan", ratio(get(d, "margin_note.changed"), get(d, "margin_note.total")),
+      get(d, "margin_note.total") ? `Metin sızıntısı: ${d.margin_note.leaked} · Uyarı notlu: ${d.margin_note.flag_ok}, maskeli: ${d.margin_note.flag_masked}` : "Hedef 0"),
+    metric("4. Okunabilir sayılan ama eşleşmeyen", ratio(get(d, "silent_errors.no_readability_warning"), get(d, "silent_errors.total")),
+      get(d, "silent_errors.total") ? `Matematik dışı yazı uyarısı: ${d.silent_errors.non_math_flags}/${d.silent_errors.total}. Bu uyarı okuma doğruluğunu göstermiyor.` : ""),
     metric("5. Eski sürümden çıkan yaprak", get(d, "output_integrity.stale_prints"), "Hedef 0"),
-    metric("5. Diskte kalan ham görsel", get(d, "output_integrity.disk_images"), "Hedef 0 (dosya imzasıyla tarama)"),
+    metric("5. Taramada eşleşen ek görsel kopyası", get(d, "output_integrity.disk_images"), "Erişilebilen dosyalar, kaynak klasörü hariç"),
     metric("7. YZ alıştırma önerisi: doğrulamadan geçen", ratio(get(d, "exercises.valid"), get(d, "exercises.proposed")),
       get(d, "exercises.proposed") ? `öğretmenin kabul ettiği: ${get(d, "exercises.accepted") ?? "—"}` : ""),
   );

@@ -1,0 +1,23 @@
+{
+  "K1": [
+    {"a":1,"b":2,"c":1,"d":6,"context":"Bir şeridin 1/2'sini maviye, 1/6'sını sarıya boya. Şeridin ne kadarı boyandı?","answer":"2/3"},
+    {"a":1,"b":3,"c":1,"d":9,"context":"Bir bahçenin 1/3'üne lale, 1/9'una gül dikildi. Bahçenin ne kadarına çiçek dikildi?","answer":"4/9"},
+    {"a":1,"b":4,"c":1,"d":8,"context":"Bir pizzanın öğlen 1/4'ü, akşam 1/8'i yendi. Pizzanın toplam ne kadarı yendi?","answer":"3/8"},
+    {"a":1,"b":5,"c":3,"d":10,"context":"Bir parkurun önce 1/5'ini, sonra 3/10'unu yürüdün. Parkurun ne kadarını tamamladın?","answer":"1/2"},
+    {"a":1,"b":6,"c":1,"d":12,"context":"Bir kitabın dün 1/6'sını, bugün 1/12'sini okudun. Kitabın ne kadarını okudun?","answer":"1/4"}
+  ],
+  "K2": [
+    {"a":1,"b":2,"c":3,"d":8,"context":"Bir sürahiye 1/2 litre su ve 3/8 litre limon suyu koydun. Toplam kaç litre sıvı oldu?","answer":"7/8"},
+    {"a":2,"b":3,"c":1,"d":9,"context":"Bir duvarın sabah 2/3'ü, öğleden sonra 1/9'u boyandı. Duvarın toplam ne kadarı boyandı?","answer":"7/9"},
+    {"a":1,"b":4,"c":5,"d":12,"context":"Bir kurdele için 1/4 metre kırmızı ve 5/12 metre beyaz şerit kullandın. Toplam kaç metre şerit kullandın?","answer":"2/3"},
+    {"a":2,"b":5,"c":1,"d":10,"context":"Bir sepete 2/5 kilogram elma ve 1/10 kilogram armut koydun. Meyveler toplam kaç kilogram?","answer":"1/2"},
+    {"a":1,"b":3,"c":5,"d":12,"context":"Önce 1/3 saat bisiklet sürdün, sonra 5/12 saat yürüdün. Toplam kaç saat hareket ettin?","answer":"3/4"}
+  ],
+  "K3": [
+    {"a":1,"b":2,"c":5,"d":8,"context":"Bir kaba önce 1/2 litre, sonra 5/8 litre süt döktün. Kapta toplam kaç litre süt var?","answer":"9/8"},
+    {"a":2,"b":3,"c":5,"d":6,"context":"İki ipten biri 2/3 metre, diğeri 5/6 metre. İplerin toplam uzunluğu kaç metre?","answer":"3/2"},
+    {"a":3,"b":4,"c":5,"d":8,"context":"Sabah 3/4 kilometre, akşam 5/8 kilometre koştun. Toplam kaç kilometre koştun?","answer":"11/8"},
+    {"a":3,"b":5,"c":7,"d":10,"context":"Bir torbaya 3/5 kilogram pirinç ve 7/10 kilogram bulgur koydun. Toplam kaç kilogram tahıl koydun?","answer":"13/10"},
+    {"a":5,"b":6,"c":7,"d":12,"context":"Bir gün 5/6 saat, ertesi gün 7/12 saat müzik çalıştın. İki günde toplam kaç saat çalıştın?","answer":"17/12"}
+  ]
+}

@@ -8,11 +8,12 @@ Kurallar (plan §4, §6):
 """
 import re
 import threading
+import time
 from dataclasses import asdict, dataclass, field
 
 from app import cards_data, engine_bridge
 
-SESSION_CODE_RE = re.compile(r"^[A-Z]\d{2}$")
+SESSION_CODE_RE = re.compile(r"^[A-Z][0-9]{2}$")
 MAX_SESSIONS = 300
 
 
@@ -34,6 +35,7 @@ class Session:
     session_code: str
     question_expr: str
     version: int = 0
+    last_seen: float = field(default_factory=time.monotonic)
     input_channel: str = "manual"
     lines: list[str] = field(default_factory=list)
     rejected_line_count: int = 0
@@ -56,6 +58,7 @@ class Session:
 
     def public(self) -> dict:
         data = asdict(self)
+        data.pop("last_seen")
         pattern = self.diagnosis.get("pattern", "BELIRSIZ")
         data["teacher_question"] = cards_data.teacher_question_for(pattern)
         data["printable"] = self.printable
@@ -77,10 +80,29 @@ def _check_code(code: str) -> str:
     return code
 
 
+# Her kod için sürüm tek yönde ilerler. Eski baskı bağlantıları aynı kodla
+# açılmış başka bir oturuma bağlanmaz. Bu sayaçlar öğrenci verisi içermez.
+_versions: dict[str, int] = {}
+IDLE_SECONDS = 60 * 60
+
+
+def _expire_idle() -> None:
+    cutoff = time.monotonic() - IDLE_SECONDS
+    for code in [k for k, s in _sessions.items() if s.last_seen < cutoff]:
+        del _sessions[code]
+
+
+def expire_idle() -> None:
+    with _lock:
+        _expire_idle()
+
+
 def _get(code: str) -> Session:
+    _expire_idle()
     session = _sessions.get(_check_code(code))
     if session is None:
         raise KeyError(code)
+    session.last_seen = time.monotonic()
     return session
 
 
@@ -91,9 +113,12 @@ def start(code: str, question_expr: str, photo_status: str | None = None) -> dic
     if photo_status is not None and photo_status not in PHOTO_FAILED | {"ok"}:
         raise Invalid("Bilinmeyen fotoğraf durumu.")
     with _lock:
+        _expire_idle()
         if code not in _sessions and len(_sessions) >= MAX_SESSIONS:
             raise Invalid("Çok fazla açık oturum; demoyu sıfırlayın.")
-        session = Session(session_code=code, question_expr=question_expr, photo_status=photo_status)
+        version = _versions.get(code, -1) + 1
+        _versions[code] = version
+        session = Session(session_code=code, version=version, question_expr=question_expr, photo_status=photo_status)
         session.diagnosis = engine_bridge.diagnose(question_expr, [])
         _sessions[code] = session
         _decisions.pop(code, None)  # Aynı kodla yeni çözüm: eski oturum ve karar tamamen silinir
@@ -105,15 +130,18 @@ def get(code: str) -> dict:
         return _get(code).public()
 
 
-def set_lines(code: str, raw_lines: list[str], input_channel: str) -> dict:
+def set_lines(code: str, raw_lines: list[str], input_channel: str, version: int | None = None) -> dict:
     if input_channel not in ("photo", "manual"):
         raise Invalid("input_channel photo veya manual olmalı.")
     accepted, rejected = engine_bridge.sanitize_lines(raw_lines)
     with _lock:
         s = _get(code)
+        if version is not None:
+            _require_current(s, version, "Düzenleme")
         # Teşhis, oturum DEĞİŞMEDEN önce hesaplanır: hata olursa yarım güncelleme kalmaz
         diagnosis = engine_bridge.diagnose(s.question_expr, accepted)
         s.version += 1
+        _versions[s.session_code] = s.version
         s.lines = accepted
         s.rejected_line_count = len(rejected)
         s.input_channel = input_channel
@@ -144,6 +172,11 @@ def set_rationale(code: str, version: int, outcome: str) -> dict:
     with _lock:
         s = _get(code)
         _require_current(s, version, "Gerekçe")
+        if not s.lines:
+            raise Invalid("Önce işlem satırlarını girin.")
+        if s.approved_version is not None:
+            s.version += 1
+            _versions[s.session_code] = s.version
         s.rationale_outcome = outcome
         s.approved_version = None  # Gerekçe değişirse onay da yeniden verilmeli
         s.selected_card = None
@@ -192,11 +225,13 @@ def exercise_context(code: str, version: int) -> tuple[str, str]:
         return s.selected_card, s.question_expr
 
 
-def store_proposals(code: str, version: int, valid_proposals: list[dict]) -> dict:
+def store_proposals(code: str, version: int, valid_proposals: list[dict], *, expected_card: str | None = None) -> dict:
     """Model çağrısı sürerken satır değiştiyse öneriler atılır (409)."""
     with _lock:
         s = _get(code)
         _require_approved_sheet(s, version)
+        if expected_card is not None and s.selected_card != expected_card:
+            raise Conflict("Kart değişti. Yeniden öneri alın.", s)
         s.exercise_proposals = valid_proposals
         s.proposals_version = version
         s.chosen_exercise = None
@@ -246,6 +281,7 @@ def _apply_exercise(sections: list[dict], key: list[str], ex: dict) -> tuple[lis
 def stats() -> dict:
     """Anonim oturum özeti (plan §3 eşitlik göstergesi). Yalnızca sayılar."""
     with _lock:
+        _expire_idle()
         decided = list(_decisions.values())
         waiting_photo_failed = sum(
             1 for code, s in _sessions.items()
@@ -297,8 +333,10 @@ def printable_payload(code: str, version: int) -> dict:
         }
 
 
-def close(code: str) -> None:
+def close(code: str, version: int | None = None) -> None:
     with _lock:
+        if version is not None and _check_code(code) in _sessions:
+            _require_current(_sessions[_check_code(code)], version, "Kapatma")
         _sessions.pop(_check_code(code), None)
 
 

@@ -82,3 +82,99 @@ summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 .stats dd { margin: 2px 0 0; font-size: 1.15rem; font-weight: 600; }
 .tag { display: inline-block; font-size: .75rem; padding: 2px 8px; border-radius: 4px;
   background: var(--warn-bg); color: var(--warn-ink); margin-left: 6px; }
+
+/* Öğretmen çalışma alanı */
+:root { --ink:#163e39; --bg:#f7f7f1; --muted:#526964; --line:#d8e2db; --accent:#116454; }
+body { background:var(--bg); line-height:1.45 }
+.top { padding:14px max(5%, (100% - 1136px)/2); background:#fff; color:var(--ink); border-bottom:1px solid var(--line); flex-wrap:wrap }
+.top h1 { display:flex; align-items:center; gap:8px; font:700 25px Georgia,serif; letter-spacing:-1px }
+.top small { background:#ffebcc; color:#824119; font:700 12px system-ui; padding:4px 6px; border-radius:6px; letter-spacing:.05em }
+.top-actions { gap:14px; font-size:14px }
+.top-link,.top-btn,#pinBox summary { color:var(--ink); font-weight:600; font-size:14px }
+.top-btn { background:#f1f4ee; padding:9px 12px }
+.top-link { text-decoration:none }
+.top-link:hover,summary:hover { text-decoration:underline }
+.pill { background:#edf3ed; color:var(--ink); padding:7px 12px }
+.pill.ok { background:#e2f4e9; color:#12503f }
+.pill.off { background:#fff1ce; color:#754410 }
+.pill::before { content:""; display:inline-block; width:7px; height:7px; background:currentColor; border-radius:50%; margin-right:7px }
+#pinBox { position:relative; margin:0 }
+#pinLabel { position:absolute; top:32px; left:0; z-index:3; padding:12px; border-radius:10px; color:white; background:var(--ink); font:700 19px monospace; letter-spacing:.15em }
+main,.banner { width:min(1136px,92%); max-width:none; margin:24px auto; padding:0; gap:18px }
+.banner { padding:12px; margin-bottom:0 }
+.studio main { grid-template-columns:minmax(0, 0.86fr) minmax(0, 1.14fr) }
+main>* { min-width:0 }
+.hero,.steps,.timing,[aria-labelledby=sStats],[aria-labelledby=s5],#reset { grid-column:1/-1 }
+.hero { background-color:#e3f2e8; background-image:linear-gradient(#3d796514 1px,transparent 1px),linear-gradient(90deg,#3d796514 1px,transparent 1px); background-size:24px 24px; border-radius:22px; overflow:hidden; display:flex; align-items:center; justify-content:space-between; position:relative }
+.hero div { padding:26px 34px; z-index:1; max-width:60% }
+.hero b { font-size:12px; letter-spacing:.14em; color:#196252 }
+.hero h2 { font:700 clamp(32px,4vw,50px)/1.1 Georgia,serif; letter-spacing:-.04em; margin:7px 0 }
+.hero p { margin:0; color:#32574e; max-width:500px }
+.bridge { width:41%; position:absolute; bottom:0; right:0 }
+.steps { display:flex; gap:6px }
+.steps a { flex:1; text-align:center; padding:10px 0; border-bottom:3px solid var(--line); text-decoration:none; font-weight:600; color:var(--muted); font-size:14px }
+.steps a[aria-current],.steps a:hover { border-color:#dd793c; color:#923c0a }
+.card { border-radius:18px; padding:23px; box-shadow:0 3px 6px #12352104 }
+.card h2 { font-size:20px; letter-spacing:-.035em; gap:11px; margin-bottom:18px; scroll-margin:24px }
+.step { background:#e0f2e9; color:var(--accent); width:32px; height:32px; font-size:16px; flex:none }
+.card.active .step { background:var(--accent); color:white }
+.card.active { border-color:#7bb9a2 }
+.card p { overflow-wrap:anywhere }
+input,select,textarea,button,.file-btn,.choice { border-radius:10px; min-height:44px; max-width:100%; min-width:0 }
+button,.file-btn { font-weight:600; transition:background .15s }
+button:enabled:hover,.file-btn:hover { filter:brightness(.94) }
+button:disabled { cursor:not-allowed; opacity:.63 }
+button.secondary,.lines button,.choice,.stats div { background:#f0f5f2 }
+.choice[aria-pressed=true] { background:#daeee2 }
+:focus-visible,.file-btn:focus-within { outline:3px solid #cb650d; outline-offset:3px }
+[aria-labelledby=s1] .row { display:grid; grid-template-columns:1fr 1.65fr; gap:14px }
+.row label { min-width:0; font-weight:600 }
+.fractions { display:flex; align-items:center; gap:14px; margin:18px 0 22px; font-weight:600 }
+.strip-group { flex:1; display:flex; gap:3px; padding:4px; border:1px solid var(--line); border-radius:7px }
+.strip-group i { flex:1; height:16px; background:#edf0ea; border-radius:3px }
+.strip-group i.filled { background:#24917a }
+.strip-group:last-child i.filled { background:#ed965c }
+.file-btn { display:flex; justify-content:center; align-items:center; gap:10px; position:relative; overflow:hidden; padding:14px }
+.file-btn input { opacity:0; position:absolute; inset:0; width:100%; height:100%; cursor:pointer }
+.file-btn:has(:disabled) { opacity:.55 }
+.hint,.muted { font-size:14px; line-height:1.5 }
+#manualBox { padding-top:12px; border-top:1px solid var(--line) }
+#manualBox summary { padding:4px }
+.compare { grid-template-columns:minmax(0,1fr) }
+.preview { min-height:142px; border:1px dashed #a7bfb6; border-radius:12px; background:repeating-linear-gradient(transparent 0 26px,#6298841c 26px 27px),#fafbf8; overflow:hidden }
+.preview figcaption { padding:7px 15px; background:#fafbf8; border-radius:10px }
+.preview img { max-height:335px; object-fit:contain }
+.lines { padding:0 }
+.lines input { width:0 }
+.choice-row { display:grid }
+.choice { text-align:left; font-size:15px }
+.quote { border-radius:0 10px 10px 0; padding:14px; font-family:Georgia,serif; font-size:19px }
+.quote:empty,.muted:empty { display:none }
+.stats { grid-template-columns:repeat(3,1fr) }
+.stats div { padding:15px; border-radius:12px }
+.stats dd { overflow-wrap:anywhere }
+.timing { margin:0 }
+.pairing { max-width:500px; margin-top:10vh }
+@media(max-width:900px) {
+ .top-actions { justify-content:start; gap:10px }
+ .studio main { grid-template-columns:minmax(0,1fr) }
+ .stats { grid-template-columns:1fr 1fr }
+ .hero div { padding:22px }
+ .hero p { font-size:14px }
+}
+@media(max-width:600px) {
+ .top { padding:12px 4% }
+ .top-actions { width:100%; font-size:12px }
+ #health { order:3; font-size:12px; width:100% }
+ .hero div { max-width:100%; padding:19px 16px 70px }
+ .hero h2 { font-size:34px }
+ .bridge { width:180px }
+ .steps { gap:3px }
+ .steps a { font-size:12px; display:grid }
+ .card { padding:16px }
+ main { margin:14px auto; gap:12px }
+ .stats { grid-template-columns:1fr }
+ .top-btn,.top-link,#pinBox summary { font-size:12px }
+ .top-btn { padding:5px 8px; min-height:34px }
+ .card h2 { font-size:18px }
+}

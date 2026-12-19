@@ -6,45 +6,48 @@
   <title>KâğıtKöprü AI — Öğretmen Ekranı</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body class="studio">
   <header class="top">
-    <h1>KâğıtKöprü AI</h1>
+    <h1><svg width="42" height="40" viewBox="0 0 44 40" aria-hidden="true"><path fill="#116454" d="M2 6l19 6v24L2 29zM42 6l-19 6v24l19-7z"/><path fill="#ffb34e" d="M4 2l18 6 17-6-17 17z"/><path d="M7 29q15-25 30 0" fill="none" stroke="white" stroke-width="3"/></svg>KâğıtKöprü <small>AI</small></h1>
     <div class="top-actions">
-      <span id="pinLabel" class="pill" hidden></span>
+      <details id="pinBox" hidden><summary>Telefon PIN’i</summary><span id="pinLabel" hidden></span></details>
       <span id="health" class="pill">Bağlantı kontrol ediliyor…</span>
-      <a href="/results" target="_blank" class="top-link">Sonuç özeti</a>
-      <button id="resetDemo" type="button" class="top-btn">Demoyu sıfırla</button>
+      <a href="/results" target="_blank" class="top-link" rel="noopener">Sonuç özeti</a>
+      <button id="resetDemo" hidden type="button" class="top-btn">Demoyu sıfırla</button>
     </div>
   </header>
 
   <div id="netBand" class="net-band" role="status" hidden></div>
-  <div id="banner" class="banner" hidden></div>
+  <div role="alert" id="banner" class="banner" hidden></div>
 
   <main>
-    <!-- A9: Süre ölçüm modu (benchmark sırasında) -->
-    <details id="timingBox" class="card timing">
-      <summary>Ölçüm modu (fotoğraf / elle süre)</summary>
-      <p class="hint">Her kâğıt iki kez işlenir. Tek numaralı kâğıtta önce fotoğraf, çift numaralıda önce elle. Süre "Başlat"tan karar onayına kadar ölçülür.</p>
-      <div class="row">
-        <label>Kâğıt no
-          <input id="paperId" value="P01" maxlength="3" autocomplete="off">
-        </label>
-        <button id="timePhotoBtn" type="button" class="secondary">Başlat: fotoğraf</button>
-        <button id="timeManualBtn" type="button" class="secondary">Başlat: elle</button>
-        <button id="timeCancelBtn" type="button" class="ghost" hidden>İptal</button>
-      </div>
-      <p id="paperOrder" class="hint"></p>
-      <p id="timerState" class="timer">Ölçüm yok.</p>
-      <p id="timingSummary" class="muted"></p>
-    </details>
-
+    <section class="hero" aria-label="Ders">
+      <div><b>5. SINIF　/　MATEMATİK</b><h2>Kesir atölyesi</h2>
+      <p>Çözümü inceleyin, öğrenciyle konuşun ve ona uygun bir çalışma yaprağı hazırlayın.</p></div>
+      <svg class="bridge" viewBox="0 0 400 160" aria-hidden="true">
+        <circle cx="295" cy="62" r="43" fill="#ffcd72"/>
+        <path fill="#add8c7" d="M0 123Q72 41 148 114Q243 42 311 99Q370 61 400 82V160H0Z"/>
+        <path fill="#6ab59f" d="M0 129Q62 80 118 121T262 133Q360 68 400 112V160H0Z"/>
+        <path fill="#d5edf2" d="M70 137H330L382 160H22Z"/>
+        <path fill="#16594e" d="M45 90H355V139H315C310 90 233 90 227 139H175C168 90 92 90 86 139H45Z"/>
+        <path fill="#ffab76" stroke="#214941" stroke-width="2" d="M38 78h324v15H38z"/>
+        <path d="M79 78v15m40-15v15m40-15v15m40-15v15m40-15v15m40-15v15m40-15v15" stroke="#214941" stroke-width="2"/>
+        <path d="M48 59Q96 22 108 48T92 52Q90 20 194 42" stroke="#276454" fill="none" stroke-dasharray="5 5" stroke-width="2"/>
+        <path fill="white" stroke="#17483e" stroke-linejoin="round" stroke-width="2" d="M163 30L249 12L201 68L195 46Z"/>
+        <path fill="#91cdb9" stroke="#17483e" stroke-linejoin="round" stroke-width="2" d="M195 46L249 12L185 41L179 61Z"/>
+        <path d="M110 145h41m74 6h44m-97-6h18" stroke="#599ba2" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+    </section>
+    <nav class="steps" aria-label="Çalışma adımları">
+      <a href="#s1">1　Çözüm</a><a href="#s2">2　Kontrol</a><a href="#s3">3　Gerekçe</a><a href="#s4">4　Karar</a><a href="#s5">5　Yaprak</a>
+    </nav>
     <!-- Adım 1: Çözüm al -->
     <section class="card" aria-labelledby="s1">
-      <h2 id="s1"><span class="step">1</span> Çözümü al</h2>
+      <h2 id="s1"><span class="step">1</span> Çözümü ekle</h2>
 
       <div class="row">
-        <label>Geçici kod
-          <input id="sessionCode" value="A01" maxlength="4" autocomplete="off">
+        <label>Öğrenci kodu
+          <input id="sessionCode" value="A01" maxlength="3" autocomplete="off">
         </label>
         <label>Soru
           <select id="question">
@@ -56,37 +59,39 @@
         </label>
       </div>
 
-      <p class="hint">Yalnızca işlem alanını çekin; öğrencinin adı kadraja girmesin.</p>
+      <div class="fractions" aria-label="Seçili sorunun kesir şeritleri"></div>
 
       <label class="file-btn">
-        Fotoğraf çek / seç
-        <input id="photo" type="file" accept="image/*" capture="environment" hidden>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12H2V7Z"/><circle cx="12" cy="12" r="4"/></svg> Fotoğraf çek veya seç
+        <input id="photo" aria-label="Fotoğraf çek veya seç" type="file" accept="image/*" capture="environment">
       </label>
+      <p class="hint">Görsel Gemini’ye gönderilir. Yalnızca isimsiz, kurmaca işlemleri çekin.</p>
       <p id="imgInfo" class="muted"></p>
 
       <details id="manualBox">
-        <summary>Fotoğraf yerine elle gir</summary>
+        <summary>Elle giriş</summary>
         <p class="hint">Her satırı ayrı satıra yazın. Örnek: <code>3/4 + 1/2 = 4/6</code></p>
-        <textarea id="manualText" rows="4" placeholder="3/4 + 1/2 = 4/6"></textarea>
+        <textarea id="manualText" aria-label="İşlem satırları" rows="4" placeholder="3/4 + 1/2 = 4/6"></textarea>
         <button id="manualBtn" type="button">Satırları aktar</button>
       </details>
     </section>
 
-    <!-- Adım 2: Okumayı denetle -->
+    <!-- Adım 2: Satırları kontrol et -->
     <section class="card" aria-labelledby="s2">
-      <h2 id="s2"><span class="step">2</span> Okumayı denetle</h2>
+      <h2 id="s2"><span class="step">2</span> Satırları kontrol et</h2>
       <div class="compare">
         <figure class="preview">
-          <img id="previewImg" alt="Kırpılmış çözüm önizlemesi" hidden>
-          <figcaption id="previewEmpty" class="muted">Henüz görsel yok.</figcaption>
+          <img id="previewImg" alt="Çözüm önizlemesi" hidden>
+          <figcaption id="previewEmpty" class="muted">Fotoğraf burada görünecek.</figcaption>
         </figure>
         <div>
+          <p id="lineHint" class="hint">Fotoğraf seçin ya da işlemi elle girin. Okunan satırları burada düzeltebilirsiniz.</p>
           <ol id="lines" class="lines"></ol>
           <div class="row">
-            <button id="addLine" type="button" class="secondary">+ Satır ekle</button>
-            <button id="unreadable" type="button" class="secondary">Okunamadı</button>
+            <button id="addLine" disabled type="button" class="secondary">+ Satır ekle</button>
+            <button id="unreadable" disabled type="button" class="secondary">Okunamadı</button>
           </div>
-          <p id="readInfo" class="muted"></p>
+          <p aria-live="polite" id="readInfo" class="muted"></p>
           <p class="muted">Sürüm: <strong id="versionLabel">—</strong> <span id="saveState"></span></p>
         </div>
       </div>
@@ -95,7 +100,7 @@
     <!-- Adım 3: Gerekçeyi sor -->
     <section class="card" aria-labelledby="s3">
       <h2 id="s3"><span class="step">3</span> Gerekçeyi sor</h2>
-      <p>Aday örüntü: <strong id="patternLabel">—</strong> <span id="engineTag"></span></p>
+      <p>İlk değerlendirme: <strong id="patternLabel">—</strong> <span id="engineTag"></span></p>
       <p id="patternReason" class="muted"></p>
       <blockquote id="teacherQuestion" class="quote">—</blockquote>
       <p class="hint">Öğrencinin cevabını dinleyin ve en yakın gerekçeyi seçin. Tek cevapla kesin etiket verilmez.</p>
@@ -108,7 +113,7 @@
       <div id="cardChoices" class="choice-row"></div>
       <p class="hint" id="cardHint"></p>
       <button id="approveBtn" type="button" disabled>Onayla</button>
-      <p id="approvalState" class="muted">Onay yok.</p>
+      <p aria-live="polite" id="approvalState" class="muted">Onay yok.</p>
 
       <div id="exercisePanel" class="exercise-panel" hidden>
         <h3>Bu öğrenciye alıştırma öner</h3>
@@ -129,9 +134,9 @@
 
     <!-- Anonim eşit erişim sayacı (yalnızca sayılar, isim yok) -->
     <section class="card" aria-labelledby="sStats">
-      <h2 id="sStats">Bugünkü anonim özet</h2>
+      <h2 id="sStats">Oturum özeti</h2>
       <dl class="stats">
-        <div><dt>Kendi işlemine uygun karar alan öğrenci</dt><dd id="statDecided">0</dd></div>
+        <div><dt>Karar verilen öğrenci</dt><dd id="statDecided">0</dd></div>
         <div><dt>Kişisel çalışma yaprağı</dt><dd id="statSheets">0</dd></div>
         <div><dt>Kart dağılımı</dt><dd id="statByCard">—</dd></div>
         <div><dt>Giriş yolu</dt><dd id="statChannel">—</dd></div>
@@ -139,6 +144,23 @@
         <div><dt>Fotoğrafı okunamadı, karar bekliyor</dt><dd id="statWaiting">0</dd></div>
       </dl>
     </section>
+
+    <!-- A9: Süre ölçüm modu (benchmark sırasında) -->
+    <details id="timingBox" class="card timing">
+      <summary>Ölçüm modu (fotoğraf / elle süre)</summary>
+      <p class="hint">Her kâğıt iki kez işlenir. Tek numaralı kâğıtta önce fotoğraf, çift numaralıda önce elle. Süre "Başlat"tan karar onayına kadar ölçülür.</p>
+      <div class="row">
+        <label>Kâğıt no
+          <input id="paperId" value="P01" maxlength="3" autocomplete="off">
+        </label>
+        <button id="timePhotoBtn" type="button" class="secondary">Başlat: fotoğraf</button>
+        <button id="timeManualBtn" type="button" class="secondary">Başlat: elle</button>
+        <button id="timeCancelBtn" type="button" class="ghost" hidden>İptal</button>
+      </div>
+      <p id="paperOrder" class="hint"></p>
+      <p id="timerState" class="timer">Ölçüm yok.</p>
+      <p id="timingSummary" class="muted"></p>
+    </details>
 
     <button id="reset" type="button" class="ghost">Ekranı temizle</button>
   </main>

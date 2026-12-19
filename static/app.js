@@ -9,6 +9,8 @@ const SAVE_DEBOUNCE_MS = 400;
 
 const $ = (id) => document.getElementById(id);
 const state = {
+  queue: Promise.resolve(),
+  photoRequest: null,
   requestVersion: 0,   // Okuma istekleri için: her okuma ve her elle düzenleme artırır; eski yanıt atılır.
   previewUrl: null,
   config: null,
@@ -40,6 +42,8 @@ function setPreview(blob) {
 }
 
 function bumpVersion() {
+  state.photoRequest?.abort();
+  state.photoRequest = null;
   state.requestVersion += 1;
   return state.requestVersion;
 }
@@ -52,7 +56,7 @@ async function fetchRetry(url, opts, retries = 1) {
     try {
       return await fetch(url, opts);
     } catch (err) {
-      if (attempt >= retries) throw err;
+      if (err.name === "AbortError" || attempt >= retries) throw err;
       await new Promise((r) => setTimeout(r, 300));
     }
   }
@@ -63,7 +67,7 @@ async function api(method, url, body) {
   try {
     const headers = { "X-KK-Client": "1" };  // Sunucu bu başlığı ister (başka sitelerden CSRF engeli)
     if (body) headers["Content-Type"] = "application/json";
-    res = await fetchRetry(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    res = await fetchRetry(url, { method, headers, body: body ? JSON.stringify(body) : undefined }, method === "GET" ? 1 : 0);
     if (res.status === 401) { location.href = "/pin"; return { ok: false, status: 401, data: { detail: "PIN gerekli." } }; }
   } catch {
     // Ağ hatası: çağıranlar normal hata yolundan uyarı gösterir
@@ -77,10 +81,43 @@ async function api(method, url, body) {
 // ---------- Oturum ----------
 function sessionCode() { return $("sessionCode").value.trim().toUpperCase(); }
 
+function drawFractions() {
+  const box = document.querySelector(".fractions");
+  box.replaceChildren();
+  $("question").value.split("+").forEach((value, idx) => {
+    const [num, den] = value.split("/").map(Number);
+    if (idx) box.append("+");
+    const strip = document.createElement("span");
+    strip.className = "strip-group";
+    strip.setAttribute("role", "img");
+    strip.setAttribute("aria-label", den + " parçadan " + num + " tanesi boyalı");
+    for (let n=0; n<den; n++) {
+      const segment = document.createElement("i");
+      if (n < num) segment.className = "filled";
+      strip.append(segment);
+    }
+    box.append(strip);
+  });
+}
+drawFractions();
+
+function clearSolution() {
+  clearTimeout(state.saveTimer);
+  state.saveSeq++;
+  state.session = state.sessionKey = state.selectedCard = state.exerciseResult = null;
+  state.dirty = false;
+  renderLines([]);
+  for (const name of ["imgInfo","saveState","readInfo"]) $(name).textContent = "";
+  setPreview(null);
+  renderDecision();
+}
+
 async function startSession(photoStatus = null) {
+  const version = state.requestVersion;
   const code = sessionCode();
   const question = $("question").value;
   const r = await api("POST", "/api/session", { session_code: code, question_expr: question, photo_status: photoStatus });
+  if (version !== state.requestVersion) return false;
   if (!r.ok) {
     showBanner(r.data.detail || "Oturum açılamadı.", "err");
     state.session = null;
@@ -105,29 +142,36 @@ function linesChanged() {
   state.saveTimer = setTimeout(saveLines, SAVE_DEBOUNCE_MS);
 }
 
-async function saveLines() {
+function saveLines() {
   if (!state.session) return;
   const seq = ++state.saveSeq;
-  const hadApproval = state.session.approved_version !== null;
+  state.dirty = true;
+  renderDecision();
+  const task = () => persistLines(seq);
+  state.queue = state.queue.then(task, task);
+  return state.queue;
+}
+
+async function persistLines(seq) {
+  if (seq !== state.saveSeq || !state.session) return;
+  const s = state.session;
+  const edit = state.requestVersion;
+  const hadApproval = s.approved_version !== null;
   $("saveState").textContent = "· kaydediliyor…";
-  let r;
-  try {
-    r = await api("PUT", `/api/session/${state.session.session_code}/lines`,
-      { lines: currentLines(), input_channel: state.channel });
-  } catch {
-    if (seq === state.saveSeq) $("saveState").textContent = "· kaydedilemedi (sunucu yok)";
-    return;
-  }
-  if (seq !== state.saveSeq) return; // Daha yeni bir kayıt yolda; bu yanıt eski
+  const r = await api("PUT", "/api/session/" + s.session_code + "/lines",
+    { lines: currentLines(), input_channel: state.channel, version: s.version });
+  if (s !== state.session) return;
+  if (r.ok) state.session = r.data;
+  if (edit !== state.requestVersion || seq !== state.saveSeq) return;
   if (!r.ok) {
     $("saveState").textContent = "· kaydedilemedi";
-    showBanner(r.data.detail || "Satırlar kaydedilemedi.", "err");
+    showBanner(r.status === 409 ? "Oturum değişti. İşlemi yeniden aktarın." : r.data.detail || "Kaydedilemedi.", "err");
     return;
   }
-  state.session = r.data;
   state.dirty = false;
   state.selectedCard = null;
   $("saveState").textContent = "· kaydedildi";
+  if (r.data.rejected_line_count) renderLines(r.data.lines);
   if (hadApproval) {
     showBanner(`Satır değişti: önceki onay düştü, yazdırma kilitlendi. Güncel sürüm ${r.data.version}; gerekçeyi ve kararı yeniden verin.`, "err");
   }
@@ -148,6 +192,8 @@ function addLineInput(text = "") {
   const li = document.createElement("li");
   const input = document.createElement("input");
   input.value = text;
+  input.maxLength = 80;
+  input.setAttribute("aria-label", "İşlem satırı");
   input.autocomplete = "off";
   input.addEventListener("input", linesChanged); // Her düzenleme → sürüm artar, onay düşer
   const del = document.createElement("button");
@@ -168,16 +214,27 @@ function renderDecision() {
   const s = state.session;
   const cfg = state.config;
   const live = s && !state.dirty;
+  const current = !s ? 1 : !live || !s.lines.length ? 2 : !s.rationale_outcome ? 3 : !s.approved_version ? 4 : 5;
+  document.querySelectorAll(".steps a").forEach((link, i) => {
+    if (current === i+1) link.setAttribute("aria-current", "step");
+    else link.removeAttribute("aria-current");
+    $("s"+(i+1)).parentElement.classList.toggle("active", current === i+1);
+  });
+  $("lineHint").hidden = !!s;
+  $("previewEmpty").textContent = s && state.channel === "manual" ? "Elle girilen çözüm" : "Fotoğraf burada görünecek.";
+  $("addLine").disabled = !s || $("lines").childElementCount >= 20;
+  $("unreadable").disabled = !s || state.channel !== "photo";
 
   $("versionLabel").textContent = s ? String(s.version) : "—";
 
   // Adım 3
   const pattern = s ? s.diagnosis.pattern : null;
   $("patternLabel").textContent = !s ? "—"
+    : pattern === "DOGRU" ? "Doğru" : pattern === "BELIRSIZ" ? "Belirsiz"
     : (cfg && cfg.cards[pattern] ? `${pattern} · ${cfg.cards[pattern].teacher_label}` : pattern);
   $("engineTag").innerHTML = s && s.diagnosis.engine === "stub" ? '<span class="tag">geçici kural motoru</span>' : "";
   $("patternReason").textContent = s ? (s.diagnosis.reason || "") : "";
-  $("teacherQuestion").textContent = s ? s.teacher_question : "—";
+  $("teacherQuestion").textContent = s ? s.teacher_question : "";
 
   const rb = $("rationaleButtons");
   rb.innerHTML = "";
@@ -208,7 +265,7 @@ function renderDecision() {
       b.className = "choice";
       b.textContent = key === "NONE" ? "Yaprak yok (pekiştirme / yeni soru)" : `${key} · ${cfg.cards[key].student_title}`;
       const allowed = key === "NONE" || confirmed;
-      b.disabled = !live || !s.rationale_outcome || !allowed;
+      b.disabled = !live || !s.rationale_outcome || !allowed || s.approved_version !== null;
       b.setAttribute("aria-pressed", String(state.selectedCard === key));
       b.addEventListener("click", () => { state.selectedCard = key; renderDecision(); });
       cc.append(b);
@@ -297,6 +354,7 @@ async function proposeExercises() {
     return;
   }
   $("proposeBtn").disabled = false;
+  if (s !== state.session || state.dirty) return;
   if (r.status === 409) {
     state.session = r.data.session;
     state.exerciseResult = null;
@@ -313,6 +371,7 @@ async function proposeExercises() {
 async function chooseExercise(index) {
   const s = state.session;
   const r = await api("POST", `/api/session/${s.session_code}/exercise-choice`, { version: s.version, index });
+  if (s !== state.session || state.dirty) return;
   if (r.status === 409) { state.session = r.data.session; state.exerciseResult = null; showBanner(r.data.detail, "err"); }
   else if (!r.ok) showBanner(r.data.detail || "Seçilemedi.", "err");
   else state.session = r.data;
@@ -320,14 +379,19 @@ async function chooseExercise(index) {
 }
 
 async function setRationale(outcome) {
+  for (const b of $("rationaleButtons").children) b.disabled = true;
   const s = state.session;
   const r = await api("POST", `/api/session/${s.session_code}/rationale`, { version: s.version, outcome });
+  if (s !== state.session || state.dirty) return;
   handleDecisionResponse(r);
 }
 
 async function approve() {
+  $("approveBtn").disabled = true;
+  for (const b of $("cardChoices").children) b.disabled = true;
   const s = state.session;
   const r = await api("POST", `/api/session/${s.session_code}/approve`, { version: s.version, card: state.selectedCard });
+  if (s !== state.session || state.dirty) return;
   state.exerciseResult = null;
   handleDecisionResponse(r);
   if (r.ok) await timingOnApproved();
@@ -352,6 +416,7 @@ function handleDecisionResponse(r) {
 async function preparePrint() {
   const s = state.session;
   const r = await api("GET", `/api/session/${s.session_code}/print?version=${s.version}`);
+  if (s !== state.session || state.dirty) return;
   if (r.status === 409) {
     state.session = r.data.session;
     showBanner(`Yazdırma reddedildi: ${r.data.detail}`, "err");
@@ -397,17 +462,20 @@ async function decodeImage(file) {
 }
 
 async function shrinkToJpeg(file) {
+  if (file.size > 25 * 1024 * 1024) throw new Error("Görsel çok büyük");
   const src = await decodeImage(file);
-  const w = src.width, h = src.height;
-  const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(w * scale);
-  canvas.height = Math.round(h * scale);
-  canvas.getContext("2d").drawImage(src, 0, 0, canvas.width, canvas.height);
-  if (src.close) src.close();
-  const blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", JPEG_QUALITY));
-  if (!blob) throw new Error("JPEG üretilemedi");
-  return { blob, width: canvas.width, height: canvas.height, originalBytes: file.size };
+  try {
+    const w = src.width, h = src.height;
+    const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    canvas.getContext("2d").drawImage(src, 0, 0, canvas.width, canvas.height);
+
+    const blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", JPEG_QUALITY));
+    if (!blob) throw new Error("JPEG üretilemedi");
+    return { blob, width: canvas.width, height: canvas.height, originalBytes: file.size };
+  } finally { src.close?.(); }
 }
 
 // ---------- Okuma ----------
@@ -421,6 +489,8 @@ const STATUS_TEXT = {
 async function readPhoto(file) {
   // Sürüm EN BAŞTA alınır: küçültme sırasında öğretmen elle giriş yaparsa bu okuma geçersiz olur.
   const version = bumpVersion();
+  clearSolution();
+  $("manualText").value = "";
   const stale = () => version !== state.requestVersion;
   showBanner("");
   $("photo").disabled = true;
@@ -438,7 +508,6 @@ async function readPhoto(file) {
   }
   if (stale()) {
     $("photo").disabled = false;
-    $("readInfo").textContent = "Fotoğraf okuması iptal edildi (ekranda daha yeni düzenleme var).";
     return;
   }
   setPreview(shrunk.blob);
@@ -450,9 +519,11 @@ async function readPhoto(file) {
   const t0 = performance.now();
   let data;
   try {
+    state.photoRequest = new AbortController();
     const res = await fetchRetry(`/api/read?request_version=${version}`, {
       method: "POST",
       headers: { "Content-Type": "image/jpeg", "X-KK-Client": "1" },
+      signal: state.photoRequest.signal,
       body: shrunk.blob,
     });
     if (res.status === 401) { location.href = "/pin"; return; }
@@ -476,7 +547,9 @@ async function readPhoto(file) {
   $("photo").disabled = false;
 
   // Geç gelen eski yanıt: öğretmen bu arada düzenleme yaptıysa ekrandaki veriyi EZME.
-  if (stale() || data.request_version !== version) {
+  if (stale()) return;
+  state.photoRequest = null;
+  if (data.request_version !== version) {
     $("readInfo").textContent = "Eski okuma sonucu yok sayıldı (ekranda daha yeni düzenleme var).";
     return;
   }
@@ -489,38 +562,51 @@ async function readPhoto(file) {
 
   if (data.status !== "ok") {
     showBanner(STATUS_TEXT[data.status] || "Okuma tamamlanamadı.", data.status === "unreadable" ? "warn" : "err");
-    if (data.status !== "unreadable") $("manualBox").open = true;
+    $("manualBox").open = true;
   } else if (data.non_math_text_detected || data.rejected_line_count) {
     showBanner("Kâğıtta işlem dışı yazı bulundu; satırlara alınmadı. Satırları görselle karşılaştırın.");
   }
 
-  // Yeni çözüm → yeni oturum; okunan satırlar sürüm 1 olur.
+  // Yeni çözüm için oturum sürümünü sunucu belirler.
   if (!(await startSession(data.status))) return;
   if (stale()) return;
   state.channel = "photo";
-  renderLines(data.lines || []);
+  renderLines(data.status === "ok" ? data.lines || [] : []);
   timingOnRead();
-  if ((data.lines || []).length) await saveLines();
+  if (data.status === "ok" && data.lines?.length) await saveLines();
+  else renderDecision();
 }
 
 // ---------- Olaylar ----------
 $("photo").addEventListener("change", (e) => {
   const file = e.target.files && e.target.files[0];
   e.target.value = ""; // Aynı dosya tekrar seçilebilsin
-  if (file) readPhoto(file);
+  if (!file) return;
+  if (!/^[A-Z][0-9]{2}$/.test(sessionCode())) {
+    showBanner("Önce A01 biçiminde bir öğrenci kodu girin.", "err");
+    return;
+  }
+  readPhoto(file);
 });
 
 $("manualBtn").addEventListener("click", async () => {
   const lines = $("manualText").value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-  if (!lines.length) return;
+  if (lines.length > 20 || lines.some(line => line.length > 80)) {
+    showBanner("En fazla 20 satır, her satırda en fazla 80 karakter kullanın.", "err");
+    return;
+  }
+  if (!lines.length) { showBanner("En az bir işlem satırı girin."); return; }
   // Aynı çözüm için fotoğraf okunamadıysa bu bilgi sayaçta korunur (okunamayıp elle tamamlanan).
   const photoStatus = state.session && state.session.photo_status && state.sessionKey === `${sessionCode()}|${$("question").value}`
     ? state.session.photo_status : null;
   bumpVersion();
-  setPreview(null);
+  clearSolution();
   $("imgInfo").textContent = "";
   showBanner("");
-  if (!(await startSession(photoStatus))) return;
+  $("manualBtn").disabled = true;
+  const started = await startSession(photoStatus);
+  $("manualBtn").disabled = false;
+  if (!started) return;
   state.channel = "manual";
   renderLines(lines);
   $("readInfo").textContent = "Elle girildi.";
@@ -530,10 +616,12 @@ $("manualBtn").addEventListener("click", async () => {
 $("addLine").addEventListener("click", () => { addLineInput().focus(); linesChanged(); });
 
 $("unreadable").addEventListener("click", () => {
+  state.session.photo_status = "unreadable";
   renderLines([]);
   linesChanged();
   $("readInfo").textContent = "Okunamadı olarak işaretlendi. Öğrencinin sözlü anlatımını elle girin.";
   $("manualBox").open = true;
+  $("manualText").value = "";
   $("manualText").focus();
 });
 
@@ -543,16 +631,12 @@ $("defaultExerciseBtn").addEventListener("click", () => chooseExercise(null));
 $("printBtn").addEventListener("click", preparePrint);
 
 for (const id of ["sessionCode", "question"]) {
-  $(id).addEventListener("change", () => {
-    // Kod veya soru değişti: mevcut oturumla karar verilemez.
-    if (state.sessionKey && state.sessionKey !== `${sessionCode()}|${$("question").value}`) {
-      state.session = null;
-      state.sessionKey = null;
-      renderLines([]);
-      setPreview(null);
-      showBanner("Kod veya soru değişti: yeni çözüm alın.");
-      renderDecision();
-    }
+  $(id).addEventListener("input", () => {
+    bumpVersion();
+    drawFractions();
+    clearSolution();
+    $("manualText").value = "";
+    showBanner("");
   });
 }
 
@@ -560,23 +644,16 @@ $("reset").addEventListener("click", () => resetScreen());
 
 async function resetScreen() {
   bumpVersion();
-  clearTimeout(state.saveTimer);
-  if (state.session) {
-    try { await api("DELETE", `/api/session/${state.session.session_code}`); } catch { /* çevrimdışı */ }
-  }
-  state.session = null;
-  state.sessionKey = null;
-  state.dirty = false;
-  state.selectedCard = null;
-  setPreview(null);
-  renderLines([]);
+  const previous = state.session;
+  clearSolution();
   $("manualText").value = "";
-  $("imgInfo").textContent = "";
-  $("readInfo").textContent = "";
-  $("saveState").textContent = "";
+  $("manualBox").open = false;
+  if (timing.active) timingStopUI("Ölçüm iptal edildi.");
   showBanner("");
-  state.exerciseResult = null;
-  renderDecision();
+  if (previous) {
+    const r = await api("DELETE", "/api/session/" + previous.session_code + "?version=" + previous.version);
+    if (!r.ok && r.status !== 404) showBanner("Ekran temizlendi. Sunucudaki oturum kapatılamadı.");
+  }
 }
 
 // ---------- A9: Süre ölçümü ----------
@@ -591,14 +668,14 @@ function channelName(ch) { return ch === "photo" ? "fotoğraf" : "elle"; }
 
 function renderPaperOrder() {
   const p = $("paperId").value.trim().toUpperCase();
-  $("paperOrder").textContent = /^P\d{2}$/.test(p)
+  $("paperOrder").textContent = /^P(?!00)\d{2}$/.test(p)
     ? `${p} için sıra: önce ${channelName(paperOrder(p)[0])}, sonra ${channelName(paperOrder(p)[1])}.`
     : "Kâğıt numarası P01–P99 biçiminde olmalı.";
 }
 
 async function timingStart(channel) {
   const paperId = $("paperId").value.trim().toUpperCase();
-  if (!/^P\d{2}$/.test(paperId)) { renderPaperOrder(); return; }
+  if (!/^P(?!00)\d{2}$/.test(paperId)) { renderPaperOrder(); return; }
   await resetScreen();
   timing.active = { paperId, channel, t0: performance.now(), readMs: null, edits: 0 };
   $("timeCancelBtn").hidden = false;
@@ -646,12 +723,13 @@ async function timingOnApproved() {
     read_ms: t.channel === "photo" ? t.readMs : null, edit_count: t.edits,
     photo_status: s.photo_status, card: s.selected_card, version: s.version,
   });
+  if (timing.active !== t) return;
   if (!r.ok) { timingStopUI(`Ölçüm kaydedilemedi: ${r.data.detail || r.status}`); return; }
   const [first, second] = paperOrder(t.paperId);
   const next = t.channel === first ? `Şimdi aynı kâğıdı ${channelName(second)} işleyin.` : "Bu kâğıt tamam; sonraki kâğıda geçin.";
   timingStopUI(`Kaydedildi: ${t.paperId} · ${channelName(t.channel)} · ${(totalMs / 1000).toFixed(1)} sn. ${next}`);
   renderTimingSummary(r.data.summary);
-  if (t.channel === second) {
+  if (t.channel === second && t.paperId !== "P99") {
     const n = parseInt(t.paperId.slice(1), 10) + 1;
     $("paperId").value = `P${String(n).padStart(2, "0")}`;
     renderPaperOrder();
@@ -677,7 +755,7 @@ api("GET", "/api/timing/summary").then((r) => r.ok && renderTimingSummary(r.data
 // ---------- Başlangıç ----------
 // ---------- Çevrimdışı bandı (A10) ----------
 // Üç durum: her şey açık / internet yok (sunucu çalışıyor) / sunucuya ulaşılamıyor.
-const OFFLINE_OK_TEXT = "Elle giriş, onay kilidi, çalışma yaprağı ve tahta modu çalışmaya devam ediyor.";
+const OFFLINE_OK_TEXT = "Elle giriş ve yerel sorular kullanılabilir.";
 
 function setNetBand(kind, text) {
   const band = $("netBand");
@@ -686,7 +764,13 @@ function setNetBand(kind, text) {
   band.textContent = text || "";
 }
 
+let healthBusy = false;
 async function checkHealth() {
+  if (healthBusy || document.hidden) return;
+  healthBusy = true;
+  try { await updateHealth(); } finally { healthBusy = false; }
+}
+async function updateHealth() {
   const pill = $("health");
   let h;
   try {
@@ -694,12 +778,15 @@ async function checkHealth() {
     if (res.status === 401) { location.href = "/pin"; return; }
     h = await res.json();
   } catch {
+    $("pinBox").hidden = $("resetDemo").hidden = true;
+    $("pinLabel").textContent = "";
     pill.textContent = "Sunucuya ulaşılamıyor";
     pill.className = "pill off";
     setNetBand("err", "Sunucuya ulaşılamıyor. Dizüstü ile aynı ağda olduğunuzu kontrol edin; demoyu dizüstünde (localhost) sürdürebilirsiniz.");
     return;
   }
   // PIN yalnızca dizüstünün kendi ekranında görünür (sunucu loopback dışına göndermez)
+  $("pinBox").hidden = $("resetDemo").hidden = !h.access_pin;
   $("pinLabel").hidden = !h.access_pin;
   $("pinLabel").textContent = h.access_pin ? `Telefon PIN: ${h.access_pin}` : "";
   if (!state.config) {  // Açılışta sunucu yoksa yapılandırmayı şimdi al
@@ -723,11 +810,13 @@ async function checkHealth() {
 // ---------- Demo sıfırlama (A10) ----------
 $("resetDemo").addEventListener("click", async () => {
   if (!confirm("Tüm oturumlar ve anonim sayaç sıfırlansın mı? (Süre ölçüm kayıtları silinmez.)")) return;
-  try { await api("POST", "/api/reset"); } catch { /* sunucu yoksa yalnızca ekran temizlenir */ }
+  const result = await api("POST", "/api/reset");
+  if (!result.ok) { showBanner(result.data.detail || "Sıfırlama başarısız.", "err"); return; }
   if (timing.active) timingStopUI("Ölçüm iptal edildi (demo sıfırlandı).");
   await resetScreen();
   $("sessionCode").value = "A01";
   $("question").selectedIndex = 0;
+  drawFractions();
   refreshStats();
   showBanner("Demo sıfırlandı.");
 });
@@ -737,10 +826,14 @@ $("resetDemo").addEventListener("click", async () => {
     const rc = await fetch("/api/config");
     if (rc.ok) state.config = await rc.json();
   } catch { /* checkHealth bandı gösterir */ }
-  await checkHealth();
   renderDecision();
+  await checkHealth();
   refreshStats();
   setInterval(checkHealth, 10000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) $("pinBox").open = false;
+    else checkHealth();
+  });
   window.addEventListener("online", checkHealth);
   window.addEventListener("offline", checkHealth);
 })();

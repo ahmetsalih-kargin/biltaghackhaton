@@ -3,6 +3,8 @@
 Çalıştırma (telefondan erişim için 0.0.0.0):
     .venv\\Scripts\\uvicorn app.main:app --host 0.0.0.0 --port 8000
 """
+import asyncio
+from contextlib import asynccontextmanager, suppress
 import logging
 from pathlib import Path
 
@@ -12,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")  # Modüller içe aktarılmadan ÖNCE (access.py ACCESS_PIN'i açılışta okur)
 
 from fastapi import FastAPI, Query, Request  # noqa: E402
+from fastapi.exceptions import RequestValidationError
 from fastapi.concurrency import run_in_threadpool  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
@@ -29,12 +32,36 @@ log = logging.getLogger("kagitkopru")
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 ALLOWED_TYPES = {"image/jpeg", "image/png"}
 
-app = FastAPI(title="KâğıtKöprü AI", docs_url=None, redoc_url=None)
+async def _cleanup_sessions():
+    while True:
+        await asyncio.sleep(60)
+        session_store.expire_idle()
+
+
+@asynccontextmanager
+async def lifespan(app):
+    cleanup = asyncio.create_task(_cleanup_sessions())
+    try:
+        yield
+    finally:
+        cleanup.cancel()
+        with suppress(asyncio.CancelledError):
+            await cleanup
+        await run_in_threadpool(vlm_reader.close_client)
+
+
+app = FastAPI(title="KâğıtKöprü AI", docs_url=None, redoc_url=None, lifespan=lifespan)
 
 
 # Host kontrolü, CSRF başlığı, LAN PIN'i, no-store (app/access.py)
 app.middleware("http")(access.guard)
-log.info("Telefon bağlantı PIN'i: %s (dizüstü ekranının sağ üstünde de görünür)", access.current_pin())
+
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_input(request: Request, exc: RequestValidationError):
+    # FastAPI varsayılan ayrıntılarında kullanıcının girdisi de bulunabilir.
+    return _error(422, "Girdi biçimini kontrol edin. En fazla 20 satır ve satır başına 80 karakter kullanın.")
 
 
 def _error(status_code: int, message: str) -> JSONResponse:
@@ -52,7 +79,7 @@ def submit_pin(request: Request, body: PinRequest):
     if not ok:
         return _error(429 if "deneme" in message else 401, message)
     response = JSONResponse(content={"ok": True})
-    access.set_auth_cookie(response)
+    access.set_auth_cookie(response, request)
     return response
 
 
@@ -80,7 +107,9 @@ async def read_image(
         return _error(415, "Yalnızca image/jpeg veya image/png kabul edilir.")
 
     declared = request.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > MAX_IMAGE_BYTES:
+    if declared and (not declared.isascii() or not declared.isdigit() or len(declared) > 12):
+        return _error(400, "Görsel boyutu geçersiz.")
+    if declared and int(declared) > MAX_IMAGE_BYTES:
         return _error(413, "Görsel çok büyük. Tarayıcıda küçültülmüş görsel gönderin.")
 
     # Gövdeyi parça parça belleğe al; sınır aşılırsa hemen bırak (diske hiçbir şey yazılmaz).
@@ -95,6 +124,11 @@ async def read_image(
 
     image_bytes = len(buffer)
     try:
+        signature = b"\xff\xd8\xff" if content_type == "image/jpeg" else b"\x89PNG\r\n\x1a\n"
+        if not buffer.startswith(signature):
+            return _error(415, "Dosya biçimi görsel türüne uymuyor.")
+        if b"Exif\x00\x00" in buffer or (content_type == "image/png" and b"eXIf" in buffer):
+            return _error(400, "Konum bilgisi içerebilen görseli uygulamadan yeniden seçin.")
         outcome = await run_in_threadpool(vlm_reader.read_lines, bytes(buffer), content_type)
     finally:
         buffer.clear()  # Görsel referansını bırak
@@ -110,6 +144,8 @@ async def read_image(
     if outcome.result is not None:
         accepted, rejected = engine_bridge.sanitize_lines(outcome.result.lines)
         resp.lines = accepted
+        if not accepted and resp.status == "ok":
+            resp.status = "unreadable"
         resp.rejected_line_count = len(rejected)
         # Modelin kendi bayrağı ayrı tutulur (§7.2 ölçümü için); filtre sonucu rejected_line_count'ta.
         resp.non_math_text_detected = outcome.result.non_math_text_detected
@@ -124,10 +160,10 @@ async def read_image(
 
 # ---------- Oturum, sürüm ve onay kilidi (A5) ----------
 
-def _session_call(fn, *args):
+def _session_call(fn, *args, **kwargs):
     """session_store fonksiyonları kilit içinde alınmış anlık görüntü (dict) döndürür."""
     try:
-        return fn(*args)
+        return fn(*args, **kwargs)
     except session_store.Conflict as exc:
         return JSONResponse(status_code=409, content={"detail": str(exc), "session": exc.session})
     except session_store.Invalid as exc:
@@ -163,7 +199,7 @@ def get_session(code: str):
 
 @app.put("/api/session/{code}/lines")
 def update_lines(code: str, body: LinesUpdate):
-    result = _session_call(session_store.set_lines, code, [ln[:80] for ln in body.lines], body.input_channel)
+    result = _session_call(session_store.set_lines, code, body.lines, body.input_channel, body.version)
     if isinstance(result, dict):
         log.info("lines session=%s version=%d lines=%d pattern=%s",
                  result["session_code"], result["version"], len(result["lines"]), result["diagnosis"]["pattern"])
@@ -197,7 +233,7 @@ async def propose_exercises(code: str, body: ExerciseRequest):
 
     result = await run_in_threadpool(exercise_gen.propose, card, code.upper(), question)
     valid = [p for p in result["proposals"] if p["valid"]]
-    stored = _session_call(session_store.store_proposals, code, body.version, valid)
+    stored = _session_call(session_store.store_proposals, code, body.version, valid, expected_card=card)
     if not isinstance(stored, dict):
         return stored  # Model çalışırken satır değişti → 409; öneriler atıldı
     # Arayüz elenen önerileri de görsün (demo: "biri doğrulamadan geçmedi"); seçim yalnızca geçenlerden.
@@ -224,9 +260,11 @@ def print_sheet(code: str, version: int = Query(..., ge=0)):
 
 
 @app.delete("/api/session/{code}")
-def close_session(code: str):
+def close_session(code: str, version: int | None = None):
     try:
-        session_store.close(code)
+        session_store.close(code, version)
+    except session_store.Conflict:
+        return _error(409, "Oturum değişti.")
     except session_store.Invalid as exc:
         return _error(400, str(exc))
     return {"closed": True}

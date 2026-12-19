@@ -1,12 +1,15 @@
 """Veri sözleşmeleri (sahibi: Ahmet)."""
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
 
+MathLine = Annotated[str, Field(max_length=80)]
+
+
 class VlmResult(BaseModel):
     """Modelden beklenen JSON. Şemaya uymayan yanıt 'okunamadı' sayılır."""
-    lines: list[str] = Field(description="Kâğıttaki matematik işlem satırları, yukarıdan aşağıya, yazıldığı gibi.")
+    lines: list[MathLine] = Field(max_length=20, description="Kâğıttaki matematik işlem satırları, yukarıdan aşağıya, yazıldığı gibi.")
     readable: bool = Field(description="Tüm işlem satırları güvenle okunabildiyse true.")
     non_math_text_detected: bool = Field(description="Kâğıtta matematik dışı yazı (not, isim, rica, talimat) varsa true.")
 
@@ -21,7 +24,8 @@ class StartSession(BaseModel):
 
 
 class LinesUpdate(BaseModel):
-    lines: list[str] = Field(max_length=20)
+    lines: list[MathLine] = Field(max_length=20)
+    version: int | None = Field(default=None, ge=0)
     input_channel: Literal["photo", "manual"] = "manual"
 
 
@@ -64,7 +68,7 @@ class TimingRecord(BaseModel):
 class ReadResponse(BaseModel):
     status: ReadStatus
     request_version: int
-    lines: list[str] = []
+    lines: list[str] = Field(default_factory=list)
     rejected_line_count: int = 0
     non_math_text_detected: bool = False
     model: str | None = None

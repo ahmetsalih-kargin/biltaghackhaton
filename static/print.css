@@ -68,3 +68,20 @@ body { margin: 0; background: #e9ecef; }
   .page { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
   .part.shaded { fill: #a6a6a6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+@media screen {
+  body { background:#f4f6ef; color:#153e38 }
+  .toolbar { background:#143f39; padding:12px 4% }
+  .tb-btn { background:#29564f; border-radius:9px }
+  .tb-btn[aria-pressed=true],.tb-btn.primary { background:#ffcf8b; color:#183d34 }
+  .page { border-radius:12px; box-shadow:0 5px 25px #12363012; max-width:96vw }
+  .sheet-head h1 { font-family:Georgia,serif }
+  .part.shaded { fill:#87ceb6 }
+  @media(max-width:840px) {
+    .page { padding:5vw; min-height:auto }
+    .strip,.strip-row { min-width:0; max-width:100%; height:auto }
+    .caption { flex-shrink:0 }
+    .toolbar { gap:4px }
+    .tb-btn { font-size:14px; padding:8px }
+  }
+}

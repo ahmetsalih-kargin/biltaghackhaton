@@ -39,6 +39,7 @@ class VlmOutcome:
 
 
 _client = None
+_client_lock = threading.Lock()
 
 # ---------- Çağrı sınırı: çift tıklama / ağdaki başka cihaz ücretsiz kotayı tüketemesin ----------
 _MAX_CONCURRENT = 2
@@ -85,7 +86,20 @@ def is_configured() -> bool:
     return bool(os.getenv("GEMINI_API_KEY"))
 
 
+def close_client() -> None:
+    global _client
+    with _client_lock:
+        client, _client = _client, None
+    if client is not None:
+        client.close()
+
+
 def _get_client():
+    with _client_lock:
+        return _client_locked()
+
+
+def _client_locked():
     global _client
     if _client is None:
         from google import genai

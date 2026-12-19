@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CSV_PATH = ROOT / "eval" / "timing.csv"
 FIELDS = ["timestamp", "paper_id", "session_code", "channel", "order_scheme", "order_position",
           "total_ms", "read_ms", "edit_count", "photo_status", "card", "version"]
-PAPER_RE = re.compile(r"^P\d{2}$")
+PAPER_RE = re.compile(r"^P(?!00)[0-9]{2}$")
 _lock = threading.Lock()
 
 
@@ -55,20 +55,21 @@ def record(row: dict) -> dict:
     return out
 
 
-def _rows() -> list[dict]:
+def _rows():
     if not CSV_PATH.exists():
-        return []
+        return
     with CSV_PATH.open(encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
+        yield from csv.DictReader(fh)
 
 
 def summary() -> dict:
-    with _lock:
-        rows = _rows()
-    # Aynı kâğıt + yol birden çok ölçüldüyse SONUNCUSU sayılır
+    # Tüm CSV'yi bellekte tutmadan her kâğıt ve yolun son kaydını al.
     last: dict[tuple[str, str], dict] = {}
-    for r in rows:
-        last[(r["paper_id"], r["channel"])] = r
+    count = 0
+    with _lock:
+        for r in _rows():
+            count += 1
+            last[(r["paper_id"], r["channel"])] = r
 
     def med(channel: str) -> dict:
         vals = [int(r["total_ms"]) for (p, ch), r in last.items() if ch == channel]
@@ -87,5 +88,5 @@ def summary() -> dict:
         "median_photo_minus_manual_s": round(statistics.median(diffs) / 1000, 1) if diffs else None,
         "median_read_s": round(statistics.median(reads) / 1000, 1) if reads else None,
         "photo_runs_with_edits": sum(1 for e in edits if e > 0),
-        "rows_total": len(rows),
+        "rows_total": count,
     }

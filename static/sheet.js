@@ -134,15 +134,24 @@ $("backLink").addEventListener("click", (e) => {
   if (window.opener) { e.preventDefault(); window.close(); }
 });
 $("printBtn").addEventListener("click", async () => {
-  // Yazdırmadan hemen önce kilidi YENİDEN sor: bu arada satır değiştiyse eski sürüm basılmaz.
-  const res = await fetch(`/api/session/${code}/print?version=${version}`);
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    for (const id of ["student", "teacher", "board"]) $(id).hidden = true;
-    showLocked(body.detail || "Bu sürüm artık yazdırılamaz.");
-    return;
+  const button = $("printBtn");
+  button.disabled = true;
+  try {
+    const res = await fetch("/api/session/" + code + "/print?version=" + version);
+    const payload = await res.json();
+    if (!res.ok) {
+      for (const id of ["student", "teacher", "board"]) $(id).hidden = true;
+      showLocked(payload.detail || "Bu sürüm artık yazdırılamaz.");
+      return;
+    }
+    data = payload;
+    render();
+    if (document.body.dataset.view !== "board") window.print();
+  } catch {
+    alert("Onay kontrol edilemedi. Bağlantıyı kontrol edip tekrar deneyin.");
+  } finally {
+    button.disabled = !$("locked").hidden;
   }
-  window.print();
 });
 $("bPrev").addEventListener("click", () => { boardIndex--; renderBoard(); });
 $("bNext").addEventListener("click", () => { boardIndex++; renderBoard(); });

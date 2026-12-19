@@ -7,7 +7,6 @@ Aynı hotspot/Wi-Fi'deki herhangi bir cihaz sunucuya ulaşabildiği için:
    Başarısız denemeler IP başına ve toplamda sınırlanır.
 4. /api yanıtları tarayıcı önbelleğine yazılmaz (no-store): öğrenci satırları telefonun diskinde kalmaz.
 """
-import hashlib
 import hmac
 import ipaddress
 import logging
@@ -32,11 +31,11 @@ FAIL_PER_IP = 5
 FAIL_GLOBAL = 30
 
 _pin = os.getenv("ACCESS_PIN", "").strip()
-if not (len(_pin) == 6 and _pin.isdigit()):
+if not (len(_pin) == 6 and _pin.isascii() and _pin.isdigit()):
     _pin = f"{secrets.randbelow(10**6):06d}"
     log.warning("ACCESS_PIN tanımlı değil; bu çalıştırma için rastgele PIN üretildi (yeniden başlatınca değişir).")
-# Çerez değeri PIN'den türetilir: aynı PIN ile yeniden başlatmada telefon tekrar PIN istemez.
-_token = hmac.new(_pin.encode(), b"kagitkopru-access-v1", hashlib.sha256).hexdigest()
+# Çerezi PIN'den bağımsız üret. Sunucu yeniden başlayınca tekrar eşleşilir.
+_token = secrets.token_urlsafe(32)
 
 _lock = threading.Lock()
 _failures: list[tuple[float, str]] = []
@@ -73,7 +72,7 @@ def _authed(request: Request) -> bool:
     if is_loopback(request):
         return True
     cookie = request.cookies.get(COOKIE, "")
-    return bool(cookie) and hmac.compare_digest(cookie, _token)
+    return bool(cookie) and cookie.isascii() and hmac.compare_digest(cookie, _token)
 
 
 def _too_many_failures(ip: str) -> bool:
@@ -88,16 +87,16 @@ def check_pin(request: Request, pin: str) -> tuple[bool, str]:
     ip = request.client.host if request.client else "?"
     if _too_many_failures(ip):
         return False, "Çok fazla hatalı deneme. 5 dakika sonra tekrar deneyin."
-    if hmac.compare_digest((pin or "").strip(), _pin):
+    if pin.isascii() and hmac.compare_digest(pin.strip(), _pin):
         return True, ""
     with _lock:
         _failures.append((time.monotonic(), ip))
-    log.warning("Hatalı PIN denemesi (%s)", ip)
+    log.warning("Hatalı PIN denemesi")
     return False, "PIN hatalı."
 
 
-def set_auth_cookie(response) -> None:
-    response.set_cookie(COOKIE, _token, httponly=True, samesite="strict", path="/", max_age=24 * 3600)
+def set_auth_cookie(response, request: Request) -> None:
+    response.set_cookie(COOKIE, _token, secure=request.url.scheme == "https", httponly=True, samesite="strict", path="/", max_age=24 * 3600)
 
 
 async def guard(request: Request, call_next):
@@ -115,7 +114,18 @@ async def guard(request: Request, call_next):
             return JSONResponse(status_code=401, content={"detail": "PIN gerekli. Sayfayı yenileyip PIN girin."})
         return RedirectResponse(url="/pin", status_code=303)
 
+    if path == "/api/reset" and not is_loopback(request):
+        return JSONResponse({"detail": "Sıfırlama yalnızca öğretmen bilgisayarında yapılabilir."}, 403)
+    # JSON istekleri yalnızca kısa form alanları taşır. Fotoğraf ayrı sınırla işlenir.
+    if path.startswith("/api/") and path.rstrip("/") != "/api/read" and request.method in ("POST", "PUT"):
+        size = request.headers.get("content-length", "")
+        if not size.isascii() or not size.isdigit() or len(size) > 8 or int(size) > 32768:
+            return JSONResponse({"detail": "Form boyutu geçersiz."}, 413)
     response = await call_next(request)
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; "
+        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    )
     response.headers["Cache-Control"] = "no-store" if path.startswith("/api/") else "no-cache"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"

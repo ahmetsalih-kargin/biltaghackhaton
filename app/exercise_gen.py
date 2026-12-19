@@ -14,7 +14,7 @@ import time
 from fractions import Fraction
 from pathlib import Path
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, StrictInt, ValidationError
 
 from app import engine_bridge, vlm_reader
 
@@ -36,10 +36,10 @@ class _RateLimited(Exception):
 
 
 class _Proposal(BaseModel):
-    a: int
-    b: int
-    c: int
-    d: int
+    a: StrictInt
+    b: StrictInt
+    c: StrictInt
+    d: StrictInt
     context: str = Field(description="En fazla 140 karakterlik günlük hayat bağlamı; iki kesir a/b biçiminde geçer.")
 
 
@@ -79,7 +79,9 @@ def _mentions(context: str, num: int, den: int) -> bool:
 def _check(p: dict, card: str, avoid: str = "") -> dict:
     """Bir öneriyi doğrular; cevabı Fraction ile ekler. Bozuk girdi asla istisna fırlatmaz."""
     try:
-        a, b, c, d = (int(p[k]) for k in ("a", "b", "c", "d"))
+        a, b, c, d = (p[k] for k in ("a", "b", "c", "d"))
+        if any(type(n) is not int for n in (a, b, c, d)):
+            raise ValueError
     except (KeyError, TypeError, ValueError):
         return {"a": 0, "b": 0, "c": 0, "d": 0, "expr": "?", "context": "", "valid": False,
                 "reason": "Öneri eksik veya bozuk."}

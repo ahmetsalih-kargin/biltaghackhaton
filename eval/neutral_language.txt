@@ -1,0 +1,23 @@
+﻿KâğıtKöprü AI • R9 | Öğrenci metinlerinde nötr dil kontrolü
+
+Yasaklı sözcük eşleşmesi: 0 | Diğer filtre uyarıları: 0
+K1 | 1 varsayılan yaprak | 5 soru | 5 uyarlanmış yaprak | 137 alan | 0 bulgu
+K2 | 1 varsayılan yaprak | 5 soru | 5 uyarlanmış yaprak | 124 alan | 0 bulgu
+K3 | 1 varsayılan yaprak | 5 soru | 5 uyarlanmış yaprak | 161 alan | 0 bulgu
+
+Taranan içerik
+3 varsayılan yaprak, 15 çevrimdışı soru ve bu sorularla üretilen 15 yaprak.
+Başlıklar, üst bilgiler, yönergeler, cevap alanlarının metinleri, şerit etiketleri
+ve erişilebilirlik açıklamaları tarandı. Tahta aynı bölümleri kullanır.
+Alan sayıları tekrarları içerir. Öğretmen anahtarı ve canlı Gemini önerileri kapsam dışıdır.
+
+Yöntem
+check_student_text ile Türkçe harfler, ekler ve aralıklı yazımlar denetlendi.
+Şablondaki • ayraçları ve cevap çizgileri taramada boşluk sayıldı.
+Aranan ifadeler: hata, yanlış, yanılgı, zayıf, başarısız, eksik, aptal, kötü, puan, yetersiz, beceriksiz.
+Bu kontrol, listede bulunmayan dolaylı etiketlemeleri veya tüm kişi adlarını saptayamaz.
+
+Bulgular
+Taranan metinlerde yasaklı sözcük veya başka filtre uyarısı bulunmadı.
+
+Tekrar çalıştırma: python -m eval.check_neutral_language
