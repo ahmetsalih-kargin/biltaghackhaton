@@ -25,6 +25,7 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
+__test__ = False  # pytest toplamasın: bu fonksiyonlar çalışan sunucu ister, birim testi değildir
 H = {"X-KK-Client": "1"}
 RESULTS: list[tuple[str, str, bool, str]] = []
 CREATED: set[str] = set()
