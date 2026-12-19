@@ -66,6 +66,9 @@ def read_lines(image: bytes, mime_type: str) -> VlmOutcome:
     model = _model()
     if not is_configured():
         return VlmOutcome("not_configured", None, model, 0, "GEMINI_API_KEY tanımlı değil.")
+    from app import netcheck
+    if not netcheck.internet_ok():  # Sahnede 20 sn zaman aşımı beklememek için hemen düş
+        return VlmOutcome("unavailable", None, model, 0, "İnternet yok; görsel okuma kapalı.")
 
     from google.genai import errors, types
 

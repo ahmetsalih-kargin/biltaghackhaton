@@ -9,9 +9,14 @@
 <body>
   <header class="top">
     <h1>KâğıtKöprü AI</h1>
-    <span id="health" class="pill">Bağlantı kontrol ediliyor…</span>
+    <div class="top-actions">
+      <span id="health" class="pill">Bağlantı kontrol ediliyor…</span>
+      <a href="/results" target="_blank" class="top-link">Sonuç özeti</a>
+      <button id="resetDemo" type="button" class="top-btn">Demoyu sıfırla</button>
+    </div>
   </header>
 
+  <div id="netBand" class="net-band" role="status" hidden></div>
   <div id="banner" class="banner" hidden></div>
 
   <main>

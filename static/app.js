@@ -45,11 +45,17 @@ function bumpVersion() {
 }
 
 async function api(method, url, body) {
-  const res = await fetch(url, {
-    method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(url, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    // Ağ hatası: çağıranlar normal hata yolundan uyarı gösterir
+    return { ok: false, status: 0, data: { detail: "Sunucuya ulaşılamıyor. Dizüstündeki sunucunun çalıştığını ve aynı ağda olduğunuzu kontrol edin." } };
+  }
   let data = {};
   try { data = await res.json(); } catch { /* boş gövde */ }
   return { ok: res.ok, status: res.status, data };
@@ -648,22 +654,69 @@ renderPaperOrder();
 api("GET", "/api/timing/summary").then((r) => r.ok && renderTimingSummary(r.data)).catch(() => {});
 
 // ---------- Başlangıç ----------
-(async () => {
+// ---------- Çevrimdışı bandı (A10) ----------
+// Üç durum: her şey açık / internet yok (sunucu çalışıyor) / sunucuya ulaşılamıyor.
+const OFFLINE_OK_TEXT = "Elle giriş, onay kilidi, çalışma yaprağı ve tahta modu çalışmaya devam ediyor.";
+
+function setNetBand(kind, text) {
+  const band = $("netBand");
+  band.hidden = !kind;
+  band.className = "net-band" + (kind === "err" ? " err" : "");
+  band.textContent = text || "";
+}
+
+async function checkHealth() {
   const pill = $("health");
+  let h;
   try {
-    const [h, cfg] = await Promise.all([
-      fetch("/api/health").then((r) => r.json()),
-      fetch("/api/config").then((r) => r.json()),
-    ]);
-    state.config = cfg;
-    pill.textContent = h.vlm_configured ? `Görsel okuma hazır · ${h.model}` : "Gemini anahtarı yok · elle giriş";
-    pill.className = "pill " + (h.vlm_configured ? "ok" : "off");
+    const res = await fetch("/api/health?probe=1", { cache: "no-store" });
+    h = await res.json();
   } catch {
     pill.textContent = "Sunucuya ulaşılamıyor";
     pill.className = "pill off";
+    setNetBand("err", "Sunucuya ulaşılamıyor. Dizüstü ile aynı ağda olduğunuzu kontrol edin; demoyu dizüstünde (localhost) sürdürebilirsiniz.");
+    return;
   }
+  if (!state.config) {  // Açılışta sunucu yoksa yapılandırmayı şimdi al
+    try { state.config = await (await fetch("/api/config")).json(); renderDecision(); } catch { /* sonraki turda */ }
+  }
+  if (!h.vlm_configured) {
+    pill.textContent = "Gemini anahtarı yok · elle giriş";
+    pill.className = "pill off";
+    setNetBand("warn", `Görsel okuma kapalı (anahtar yok). ${OFFLINE_OK_TEXT}`);
+  } else if (h.internet === false) {
+    pill.textContent = "Çevrimdışı · elle giriş";
+    pill.className = "pill off";
+    setNetBand("warn", `İnternet yok: görsel okuma ve YZ alıştırma önerisi kapalı (çevrimdışı soru havuzu kullanılır). ${OFFLINE_OK_TEXT}`);
+  } else {
+    pill.textContent = `Görsel okuma hazır · ${h.model}`;
+    pill.className = "pill ok";
+    setNetBand(null);
+  }
+}
+
+// ---------- Demo sıfırlama (A10) ----------
+$("resetDemo").addEventListener("click", async () => {
+  if (!confirm("Tüm oturumlar ve anonim sayaç sıfırlansın mı? (Süre ölçüm kayıtları silinmez.)")) return;
+  try { await api("POST", "/api/reset"); } catch { /* sunucu yoksa yalnızca ekran temizlenir */ }
+  if (timing.active) timingStopUI("Ölçüm iptal edildi (demo sıfırlandı).");
+  await resetScreen();
+  $("sessionCode").value = "A01";
+  $("question").selectedIndex = 0;
+  refreshStats();
+  showBanner("Demo sıfırlandı.");
+});
+
+(async () => {
+  try {
+    state.config = await (await fetch("/api/config")).json();
+  } catch { /* checkHealth bandı gösterir */ }
+  await checkHealth();
   renderDecision();
   refreshStats();
+  setInterval(checkHealth, 10000);
+  window.addEventListener("online", checkHealth);
+  window.addEventListener("offline", checkHealth);
 })();
 
 // Hata ayıklama ve ölçüm için (A9): window.kk.currentLines()

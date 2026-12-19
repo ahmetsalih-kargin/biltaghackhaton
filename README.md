@@ -21,11 +21,20 @@ Copy-Item .env.example .env   # sonra .env içine GEMINI_API_KEY yazın
 - Dizüstünde: `http://localhost:8000`
 - Telefondan (aynı hotspot): `http://<dizüstünün-IP-adresi>:8000` (IP için `ipconfig`). Windows Güvenlik Duvarı ilk açılışta izin isteyebilir; yalnızca **Özel ağ** için izin verin.
 
+## İnternet kesilirse (sahne gösterisi)
+
+Sunucu dizüstünde çalıştığı için **internet kesildiğinde dizüstündeki tarayıcıda (localhost) uygulama çalışmaya devam eder**:
+- Üstte sarı bant çıkar: görsel okuma ve YZ önerisi kapalı; elle giriş, onay kilidi, çalışma yaprağı ve tahta modu çalışır.
+- Fotoğraf okuma ve alıştırma önerisi zaman aşımı beklemeden hemen elle girişe / çevrimdışı soru havuzuna düşer.
+- Telefon dizüstüne ulaşamazsa kırmızı bant çıkar ("Sunucuya ulaşılamıyor"). Hotspot telefondan geliyorsa, hotspot kapanınca telefon–dizüstü bağlantısı da kopar; bu durumda gösteriyi dizüstünde sürdürün.
+- Demo öncesi sağ üstteki **"Demoyu sıfırla"** tüm oturumları ve anonim sayacı temizler (süre ölçüm kayıtları silinmez).
+
 ## Uç noktalar
 
 | Yol | Açıklama |
 | :--- | :--- |
-| `GET /api/health` | Gemini anahtarı tanımlı mı, hangi model, hangi satır filtresi (stub / security_guard). |
+| `GET /api/health?probe=1` | Gemini anahtarı tanımlı mı, hangi model, hangi satır filtresi; `probe=1` ile Gemini sunucusuna TCP yoklaması (API çağrısı yok, kota harcamaz, 10 sn önbellek). |
+| `GET /results`, `GET /api/results` | **Sonuç özeti ekranı:** `eval/summary.json` (Rabia, plan §12.1), `eval/timing.csv` ve anonim sayaç. Ölçülmemiş her değer "henüz ölçülmedi" görünür. |
 | `POST /api/read?request_version=N` | Ham gövde `image/jpeg` veya `image/png`, en fazla 2 MB (aşarsa 413). Görsel yalnızca bellekte işlenir. |
 | `GET /api/config` | Soru ailesi, 4 hazır gerekçe, kart başlıkları. |
 | `POST /api/session` | `{session_code: "A07", question_expr}` ile oturum açar (kod: harf + 2 rakam; isim yazılamaz). |
@@ -44,7 +53,7 @@ Copy-Item .env.example .env   # sonra .env içine GEMINI_API_KEY yazın
 
 ## Dosya sahipliği (plan §8)
 
-- **Ahmet:** `app/main.py`, `app/schemas.py`, `app/session_store.py`, `app/timing.py`, `eval/timing.csv`, `app/vlm_reader.py`, `app/engine_bridge.py`, `app/exercise_gen.py`, `app/cards_data.py`, `static/*`, `README.md`
+- **Ahmet:** `app/main.py`, `app/schemas.py`, `app/session_store.py`, `app/timing.py`, `app/netcheck.py`, `app/results.py`, `eval/timing.csv`, `app/vlm_reader.py`, `app/engine_bridge.py`, `app/exercise_gen.py`, `app/cards_data.py`, `static/*`, `README.md`
 - **Rabia:** `app/fraction_engine.py`, `app/security_guard.py`, `app/question_bank.json`, `tests/*`, `eval/*` (`eval/timing.csv` hariç), `docs/*`
 
 `app/engine_bridge.py`, Rabia'nın fonksiyonları yazılana kadar aynı imzalı geçici sürümleri kullanır. Gerçek fonksiyon eklendiğinde otomatik olarak ona geçer. Geçici `diagnose` teşhis uydurmaz: her zaman `BELIRSIZ` döner ve kartı öğretmen seçer. Rabia `app/fraction_engine.py` içine `diagnose(question_expr, lines)` yazdığında (plan §8.2) gerçek teşhis devreye girer.

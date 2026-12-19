@@ -12,7 +12,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import cards_data, engine_bridge, exercise_gen, session_store, timing, vlm_reader
+from app import cards_data, engine_bridge, exercise_gen, netcheck, results, session_store, timing, vlm_reader
 from app.schemas import (Approval, ExerciseChoice, ExerciseRequest, LinesUpdate, RationaleUpdate,
                          ReadResponse, StartSession, TimingRecord)
 
@@ -43,8 +43,10 @@ def _error(status_code: int, message: str) -> JSONResponse:
 
 
 @app.get("/api/health")
-def health():
+def health(probe: bool = False):
+    # probe=1: Gemini sunucusuna TCP yoklaması (API çağrısı yok, kota harcamaz)
     return {
+        "internet": netcheck.internet_ok() if probe else None,
         "vlm_configured": vlm_reader.is_configured(),
         "model": vlm_reader._model(),
         "max_image_bytes": MAX_IMAGE_BYTES,
@@ -239,6 +241,11 @@ def timing_order(paper_id: str):
     return {"paper_id": paper, "order_scheme": timing.order_for(paper)}
 
 
+@app.get("/api/results")
+def results_summary():
+    return results.collect()
+
+
 @app.post("/api/reset")
 def reset_demo():
     return {"cleared_sessions": session_store.reset_all()}
@@ -250,6 +257,11 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 @app.get("/")
 def index():
     return FileResponse(ROOT / "static" / "index.html")
+
+
+@app.get("/results")
+def results_page():
+    return FileResponse(ROOT / "static" / "results.html")
 
 
 @app.get("/sheet")

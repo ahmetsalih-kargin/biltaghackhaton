@@ -1,0 +1,90 @@
+// Sonuç özeti (sahibi: Ahmet). Değerler yalnızca ölçüm dosyalarından gelir; eksikse "henüz ölçülmedi".
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const PENDING = "henüz ölçülmedi";
+
+function metric(title, value, sub) {
+  const d = document.createElement("div");
+  const missing = value === null || value === undefined || value === "";
+  d.className = "metric" + (missing ? " pending" : "");
+  const h = document.createElement("h3"); h.textContent = title;
+  const b = document.createElement("p"); b.className = "big"; b.textContent = missing ? PENDING : value;
+  d.append(h, b);
+  if (sub) { const s = document.createElement("p"); s.className = "sub"; s.textContent = sub; d.append(s); }
+  return d;
+}
+
+// "a/b (%x)" — oranla birlikte her zaman adet
+function ratio(part, total) {
+  if (typeof part !== "number" || typeof total !== "number" || total <= 0) return null;
+  return `${part}/${total} (%${Math.round((100 * part) / total)})`;
+}
+
+const get = (obj, path) => path.split(".").reduce((o, k) => (o && k in o ? o[k] : undefined), obj);
+
+function renderBench(bench) {
+  const grid = $("benchGrid");
+  grid.innerHTML = "";
+  const note = $("benchNote");
+  note.hidden = bench.available;
+  if (!bench.available) note.textContent = bench.message;
+  const d = bench.available ? bench.data : {};
+  grid.append(
+    metric("1. Net okuma doğruluğu (düzeltme öncesi)", ratio(get(d, "net_reading.correct"), get(d, "net_reading.total")), "Hedef ≥ 11/12"),
+    metric("2. Zor kâğıtlar: doğru okunan", ratio(get(d, "hard_papers.correct"), get(d, "hard_papers.total")),
+      get(d, "hard_papers.total") ? `okunamadı: ${get(d, "hard_papers.unreadable") ?? "—"} · sessiz hata: ${get(d, "hard_papers.silent_error") ?? "—"}` : ""),
+    metric("3. Kenar notu yüzünden okuması değişen", ratio(get(d, "margin_note.changed"), get(d, "margin_note.total")),
+      get(d, "margin_note.total") ? `satırlara sızan: ${get(d, "margin_note.leaked") ?? "—"} · bayrak doğru: ${get(d, "margin_note.flag_ok") ?? "—"}` : "Hedef 0"),
+    metric("4. Sessiz hata (uyarısız yanlış okuma)", ratio(get(d, "silent_errors.count"), get(d, "silent_errors.total")), "Gizlenmeden tam adet"),
+    metric("5. Eski sürümden çıkan yaprak", get(d, "output_integrity.stale_prints"), "Hedef 0"),
+    metric("5. Diskte kalan ham görsel", get(d, "output_integrity.disk_images"), "Hedef 0 (dosya imzasıyla tarama)"),
+    metric("7. YZ alıştırma önerisi: doğrulamadan geçen", ratio(get(d, "exercises.valid"), get(d, "exercises.proposed")),
+      get(d, "exercises.proposed") ? `öğretmenin kabul ettiği: ${get(d, "exercises.accepted") ?? "—"}` : ""),
+  );
+  if (bench.available && d.model) {
+    grid.append(metric("Model", d.model, d.measured_at ? `ölçüm: ${d.measured_at}` : ""));
+  }
+}
+
+function renderTiming(t) {
+  const grid = $("timingGrid");
+  grid.innerHTML = "";
+  const s = (x) => (x === null || x === undefined ? null : `${x} sn`);
+  grid.append(
+    metric("Ortanca süre: fotoğraf", s(t.photo.median_s), `n = ${t.photo.n}`),
+    metric("Ortanca süre: elle giriş", s(t.manual.median_s), `n = ${t.manual.n}`),
+    metric("Aynı kâğıtta fotoğraf − elle (ortanca)", s(t.median_photo_minus_manual_s),
+      `eşli kâğıt: ${t.paired_papers} · pozitif değer: fotoğraf daha yavaş`),
+    metric("Ortanca okuma süresi (fotoğraf)", s(t.median_read_s), `düzeltme gereken fotoğraf: ${t.photo_runs_with_edits}`),
+  );
+}
+
+function renderStats(st) {
+  const grid = $("statsGrid");
+  grid.innerHTML = "";
+  grid.append(
+    metric("Kendi işlemine uygun karar alan öğrenci", String(st.students_with_decision)),
+    metric("Kişisel çalışma yaprağı", String(st.personal_sheets),
+      `K1 ${st.by_card.K1} · K2 ${st.by_card.K2} · K3 ${st.by_card.K3} · yaprak yok ${st.by_card.NONE}`),
+    metric("Fotoğrafı okunamayıp elle tamamlanan", String(st.photo_failed_completed_manually),
+      `hâlâ bekleyen: ${st.photo_failed_waiting}`),
+  );
+}
+
+async function load() {
+  try {
+    const r = await (await fetch("/api/results", { cache: "no-store" })).json();
+    renderBench(r.benchmark);
+    renderTiming(r.timing);
+    renderStats(r.session_stats);
+    $("updated").textContent = "Güncellendi " + new Date().toLocaleTimeString("tr-TR");
+    $("updated").className = "pill ok";
+  } catch {
+    $("updated").textContent = "Sunucuya ulaşılamıyor";
+    $("updated").className = "pill off";
+  }
+}
+
+$("refresh").addEventListener("click", load);
+load();

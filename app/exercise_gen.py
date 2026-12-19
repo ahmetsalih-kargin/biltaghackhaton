@@ -117,7 +117,10 @@ def _offline(card: str, seed: str, avoid: str) -> list[dict]:
 def propose(card: str, session_code: str, avoid_expr: str) -> dict:
     started = time.perf_counter()
     source, message, proposals = "offline", "", []
-    if vlm_reader.is_configured():
+    from app import netcheck
+    if vlm_reader.is_configured() and not netcheck.internet_ok():
+        message = "İnternet yok; çevrimdışı sorular kullanıldı."
+    elif vlm_reader.is_configured():
         from google.genai import errors
 
         try:

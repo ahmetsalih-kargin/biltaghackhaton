@@ -17,6 +17,12 @@ body { margin: 0; background: var(--bg); }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 12px 16px; background: var(--ink); color: #fff; }
 .top h1 { font-size: 1.1rem; margin: 0; }
+.top-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.top-link { color: #fff; font-size: .85rem; }
+.top-btn { font-size: .8rem; padding: 5px 10px; background: #2b3a4a; }
+.net-band { padding: 10px 16px; font-size: .92rem; background: var(--warn-bg); color: var(--warn-ink);
+  border-bottom: 1px solid #ecd9a0; }
+.net-band.err { background: var(--err-bg); color: var(--err-ink); border-bottom-color: #f2bcb5; }
 .pill { font-size: .8rem; padding: 4px 10px; border-radius: 999px; background: #2b3a4a; }
 .pill.ok { background: var(--accent); }
 .pill.off { background: #8a5a00; }
