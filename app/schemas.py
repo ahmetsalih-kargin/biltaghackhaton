@@ -44,6 +44,18 @@ class ExerciseChoice(BaseModel):
     index: int | None = None  # None: yapraktaki varsayılan soruya dön
 
 
+class TimingRecord(BaseModel):
+    paper_id: str = Field(max_length=4)
+    session_code: str = Field(max_length=4)
+    channel: Literal["photo", "manual"]
+    total_ms: int = Field(ge=0, le=3_600_000)
+    read_ms: int | None = Field(default=None, ge=0, le=600_000)
+    edit_count: int = Field(default=0, ge=0, le=10_000)
+    photo_status: str | None = Field(default=None, max_length=20)
+    card: str | None = Field(default=None, max_length=4)
+    version: int = Field(default=0, ge=0)
+
+
 class ReadResponse(BaseModel):
     status: ReadStatus
     request_version: int

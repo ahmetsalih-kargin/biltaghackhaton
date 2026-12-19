@@ -67,6 +67,9 @@ summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 .exercise-list .ctx { margin: 4px 0; }
 .exercise-list .why { color: var(--err-ink); font-size: .85rem; }
 .exercise-list button { margin-top: 4px; padding: 6px 10px; font-size: .9rem; }
+.timing summary { font-weight: 600; color: var(--ink); }
+.timer { font-family: ui-monospace, Consolas, monospace; font-size: 1.05rem; margin: 6px 0; }
+.timer.running { color: var(--accent); font-weight: 700; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 0; }
 .stats div { background: #f5f7f9; border-radius: 6px; padding: 8px 10px; }
 .stats dt { font-size: .78rem; color: var(--muted); }

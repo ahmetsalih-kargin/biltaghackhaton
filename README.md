@@ -36,6 +36,7 @@ Copy-Item .env.example .env   # sonra .env içine GEMINI_API_KEY yazın
 | `DELETE /api/session/{code}`, `POST /api/reset` | Oturum kapatma / demo sıfırlama (yalnızca bellek). |
 | `POST /api/session/{code}/exercises` | **Üret → Doğrula:** `{version}` — onaylı K1–K3 kararında Gemini alıştırma önerir; kurallar doğrular (kat payda, sade kesir, ≤12, kart hedefi, nötr metin, bağlam-sayı uyumu, öğrencinin kendi sorusu değil); cevabı Fraction hesaplar. Anahtar/kota/bağlantı yoksa `question_bank.json` veya kurallardan deterministik üretim. Model çalışırken satır değiştiyse öneriler atılır (409). |
 | `POST /api/session/{code}/exercise-choice` | `{version, index}` — seçilen öneri yapraktaki "Şimdi kendin dene" bölümüne ve öğretmen anahtarına yerleşir; `index: null` varsayılana döner. |
+| `POST /api/timing`, `GET /api/timing/summary` | **A9 süre ölçümü:** Öğretmen ekranındaki "Ölçüm modu"ndan. Tek numaralı kâğıt önce fotoğraf, çift numaralı önce elle (dönüşümlü). "Başlat"tan karar onayına kadar süre, fotoğrafta okuma süresi ve düzeltme sayısı `eval/timing.csv`'ye yazılır (görsel, satır veya isim yok). Özet: yol başına ortanca, eşli kâğıtta fotoğraf − elle farkı. |
 | `GET /api/stats` | Anonim eşit erişim sayacı: karar alan öğrenci, kart dağılımı, giriş yolu, fotoğrafı okunamayıp elle tamamlanan / bekleyen. |
 | `GET /sheet?code=A07&version=N&view=student\|teacher\|board` | Çalışma yaprağı: tek sayfa A4 öğrenci sayfası, ayrı öğretmen anahtarı, tahta modu. Her açılışta ve yazdırmadan hemen önce kilit yeniden kontrol edilir. |
 
@@ -43,7 +44,7 @@ Copy-Item .env.example .env   # sonra .env içine GEMINI_API_KEY yazın
 
 ## Dosya sahipliği (plan §8)
 
-- **Ahmet:** `app/main.py`, `app/schemas.py`, `app/session_store.py`, `app/vlm_reader.py`, `app/engine_bridge.py`, `app/exercise_gen.py`, `app/cards_data.py`, `static/*`, `README.md`
+- **Ahmet:** `app/main.py`, `app/schemas.py`, `app/session_store.py`, `app/timing.py`, `eval/timing.csv`, `app/vlm_reader.py`, `app/engine_bridge.py`, `app/exercise_gen.py`, `app/cards_data.py`, `static/*`, `README.md`
 - **Rabia:** `app/fraction_engine.py`, `app/security_guard.py`, `app/question_bank.json`, `tests/*`, `eval/*` (`eval/timing.csv` hariç), `docs/*`
 
 `app/engine_bridge.py`, Rabia'nın fonksiyonları yazılana kadar aynı imzalı geçici sürümleri kullanır. Gerçek fonksiyon eklendiğinde otomatik olarak ona geçer. Geçici `diagnose` teşhis uydurmaz: her zaman `BELIRSIZ` döner ve kartı öğretmen seçer. Rabia `app/fraction_engine.py` içine `diagnose(question_expr, lines)` yazdığında (plan §8.2) gerçek teşhis devreye girer.

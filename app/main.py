@@ -12,9 +12,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import cards_data, engine_bridge, exercise_gen, session_store, vlm_reader
+from app import cards_data, engine_bridge, exercise_gen, session_store, timing, vlm_reader
 from app.schemas import (Approval, ExerciseChoice, ExerciseRequest, LinesUpdate, RationaleUpdate,
-                         ReadResponse, StartSession)
+                         ReadResponse, StartSession, TimingRecord)
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -210,6 +210,33 @@ def close_session(code: str):
     except session_store.Invalid as exc:
         return _error(400, str(exc))
     return {"closed": True}
+
+
+# ---------- A9: süre ölçümü ----------
+
+@app.post("/api/timing")
+def record_timing(body: TimingRecord):
+    if not session_store.SESSION_CODE_RE.fullmatch(body.session_code.upper()):
+        return _error(400, "Geçersiz oturum kodu.")
+    try:
+        row = timing.record(body.model_dump())
+    except ValueError as exc:
+        return _error(400, str(exc))
+    log.info("timing paper=%s channel=%s total_ms=%s", row["paper_id"], row["channel"], row["total_ms"])
+    return {"row": row, "summary": timing.summary()}
+
+
+@app.get("/api/timing/summary")
+def timing_summary():
+    return timing.summary()
+
+
+@app.get("/api/timing/order/{paper_id}")
+def timing_order(paper_id: str):
+    paper = paper_id.upper()
+    if not timing.PAPER_RE.fullmatch(paper):
+        return _error(400, "Kâğıt numarası P01–P99 biçiminde olmalı.")
+    return {"paper_id": paper, "order_scheme": timing.order_for(paper)}
 
 
 @app.post("/api/reset")

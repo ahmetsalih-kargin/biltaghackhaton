@@ -78,6 +78,7 @@ async function startSession(photoStatus = null) {
 
 // Satırlar değiştiğinde: yerelde kilidi hemen kapat, kısa gecikmeyle sunucuya kaydet.
 function linesChanged() {
+  timingOnEdit();
   bumpVersion();
   state.dirty = true;
   renderDecision();
@@ -310,6 +311,7 @@ async function approve() {
   const r = await api("POST", `/api/session/${s.session_code}/approve`, { version: s.version, card: state.selectedCard });
   state.exerciseResult = null;
   handleDecisionResponse(r);
+  if (r.ok) await timingOnApproved();
 }
 
 function handleDecisionResponse(r) {
@@ -470,6 +472,7 @@ async function readPhoto(file) {
   if (stale()) return;
   state.channel = "photo";
   renderLines(data.lines || []);
+  timingOnRead();
   if ((data.lines || []).length) await saveLines();
 }
 
@@ -526,7 +529,9 @@ for (const id of ["sessionCode", "question"]) {
   });
 }
 
-$("reset").addEventListener("click", async () => {
+$("reset").addEventListener("click", () => resetScreen());
+
+async function resetScreen() {
   bumpVersion();
   clearTimeout(state.saveTimer);
   if (state.session) {
@@ -543,8 +548,104 @@ $("reset").addEventListener("click", async () => {
   $("readInfo").textContent = "";
   $("saveState").textContent = "";
   showBanner("");
+  state.exerciseResult = null;
   renderDecision();
-});
+}
+
+// ---------- A9: Süre ölçümü ----------
+const timing = { active: null, ticker: null }; // active: {paperId, channel, t0, readMs, edits}
+
+function paperOrder(paperId) {
+  const n = parseInt(paperId.slice(1), 10);
+  return n % 2 === 1 ? ["photo", "manual"] : ["manual", "photo"];
+}
+
+function channelName(ch) { return ch === "photo" ? "fotoğraf" : "elle"; }
+
+function renderPaperOrder() {
+  const p = $("paperId").value.trim().toUpperCase();
+  $("paperOrder").textContent = /^P\d{2}$/.test(p)
+    ? `${p} için sıra: önce ${channelName(paperOrder(p)[0])}, sonra ${channelName(paperOrder(p)[1])}.`
+    : "Kâğıt numarası P01–P99 biçiminde olmalı.";
+}
+
+async function timingStart(channel) {
+  const paperId = $("paperId").value.trim().toUpperCase();
+  if (!/^P\d{2}$/.test(paperId)) { renderPaperOrder(); return; }
+  await resetScreen();
+  timing.active = { paperId, channel, t0: performance.now(), readMs: null, edits: 0 };
+  $("timeCancelBtn").hidden = false;
+  $("timePhotoBtn").disabled = $("timeManualBtn").disabled = true;
+  clearInterval(timing.ticker);
+  timing.ticker = setInterval(() => {
+    const t = timing.active;
+    if (!t) return;
+    $("timerState").textContent = `${t.paperId} · ${channelName(t.channel)} · ${((performance.now() - t.t0) / 1000).toFixed(1)} sn` +
+      (t.readMs !== null ? ` (okuma ${(t.readMs / 1000).toFixed(1)} sn)` : "") + ` · düzeltme ${t.edits}`;
+  }, 200);
+  $("timerState").className = "timer running";
+  if (channel === "manual") { $("manualBox").open = true; $("manualText").focus(); }
+}
+
+function timingStopUI(text) {
+  clearInterval(timing.ticker);
+  timing.active = null;
+  $("timeCancelBtn").hidden = true;
+  $("timePhotoBtn").disabled = $("timeManualBtn").disabled = false;
+  $("timerState").className = "timer";
+  $("timerState").textContent = text;
+}
+
+function timingOnRead() {
+  const t = timing.active;
+  if (t && t.channel === "photo" && t.readMs === null) t.readMs = Math.round(performance.now() - t.t0);
+}
+
+function timingOnEdit() {
+  if (timing.active) timing.active.edits += 1;
+}
+
+async function timingOnApproved() {
+  const t = timing.active;
+  const s = state.session;
+  if (!t || !s || s.approved_version !== s.version) return;
+  if (t.channel !== state.channel) {
+    timingStopUI(`Ölçüm iptal: ${channelName(t.channel)} yolu başlatıldı ama çözüm ${channelName(state.channel)} girildi.`);
+    return;
+  }
+  const totalMs = Math.round(performance.now() - t.t0);
+  const r = await api("POST", "/api/timing", {
+    paper_id: t.paperId, session_code: s.session_code, channel: t.channel, total_ms: totalMs,
+    read_ms: t.channel === "photo" ? t.readMs : null, edit_count: t.edits,
+    photo_status: s.photo_status, card: s.selected_card, version: s.version,
+  });
+  if (!r.ok) { timingStopUI(`Ölçüm kaydedilemedi: ${r.data.detail || r.status}`); return; }
+  const [first, second] = paperOrder(t.paperId);
+  const next = t.channel === first ? `Şimdi aynı kâğıdı ${channelName(second)} işleyin.` : "Bu kâğıt tamam; sonraki kâğıda geçin.";
+  timingStopUI(`Kaydedildi: ${t.paperId} · ${channelName(t.channel)} · ${(totalMs / 1000).toFixed(1)} sn. ${next}`);
+  renderTimingSummary(r.data.summary);
+  if (t.channel === second) {
+    const n = parseInt(t.paperId.slice(1), 10) + 1;
+    $("paperId").value = `P${String(n).padStart(2, "0")}`;
+    renderPaperOrder();
+  }
+}
+
+function renderTimingSummary(sm) {
+  if (!sm || !sm.rows_total) { $("timingSummary").textContent = ""; return; }
+  const f = (x) => (x === null ? "—" : `${x} sn`);
+  $("timingSummary").textContent =
+    `Ortanca süre: fotoğraf ${f(sm.photo.median_s)} (n=${sm.photo.n}), elle ${f(sm.manual.median_s)} (n=${sm.manual.n}) · ` +
+    `eşli kâğıt ${sm.paired_papers}, fotoğraf − elle ortanca ${f(sm.median_photo_minus_manual_s)} · ` +
+    `okuma ortanca ${f(sm.median_read_s)} · düzeltme gereken fotoğraf ${sm.photo_runs_with_edits}`;
+}
+
+$("paperId").addEventListener("input", renderPaperOrder);
+$("timePhotoBtn").addEventListener("click", () => timingStart("photo"));
+$("timeManualBtn").addEventListener("click", () => timingStart("manual"));
+$("timeCancelBtn").addEventListener("click", () => timingStopUI("Ölçüm iptal edildi (kaydedilmedi)."));
+renderPaperOrder();
+api("GET", "/api/timing/summary").then((r) => r.ok && renderTimingSummary(r.data)).catch(() => {});
 
 // ---------- Başlangıç ----------
 (async () => {

@@ -15,6 +15,23 @@
   <div id="banner" class="banner" hidden></div>
 
   <main>
+    <!-- A9: Süre ölçüm modu (benchmark sırasında) -->
+    <details id="timingBox" class="card timing">
+      <summary>Ölçüm modu (fotoğraf / elle süre)</summary>
+      <p class="hint">Her kâğıt iki kez işlenir. Tek numaralı kâğıtta önce fotoğraf, çift numaralıda önce elle. Süre "Başlat"tan karar onayına kadar ölçülür.</p>
+      <div class="row">
+        <label>Kâğıt no
+          <input id="paperId" value="P01" maxlength="3" autocomplete="off">
+        </label>
+        <button id="timePhotoBtn" type="button" class="secondary">Başlat: fotoğraf</button>
+        <button id="timeManualBtn" type="button" class="secondary">Başlat: elle</button>
+        <button id="timeCancelBtn" type="button" class="ghost" hidden>İptal</button>
+      </div>
+      <p id="paperOrder" class="hint"></p>
+      <p id="timerState" class="timer">Ölçüm yok.</p>
+      <p id="timingSummary" class="muted"></p>
+    </details>
+
     <!-- Adım 1: Çözüm al -->
     <section class="card" aria-labelledby="s1">
       <h2 id="s1"><span class="step">1</span> Çözümü al</h2>
