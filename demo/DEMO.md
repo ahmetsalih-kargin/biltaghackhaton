@@ -13,7 +13,8 @@
 | ☐ | Dizüstü **telefonun kişisel erişim noktasına** bağlı (bkz. 1.1); telefonda `http://<dizüstü-IP>:8000` açıldı, PIN girildi |
 | ☐ | 1. adımdaki **Soru** listesinde masadaki kâğıdın sorusu seçili (yanlış soruda sonuç BELİRSİZ çıkar; ekran uyarır) |
 | ☐ | Sağ üstte "Görsel okuma hazır" yazıyor (internet ve anahtar tamam) |
-| ☐ | **"Demoyu sıfırla"** yapıldı (sayaç 0) |
+| ☐ | Canlı test geçti: `.venv\Scripts\python demo\canli_test.py --gemini 0` → "kaldı 0" (kota harcamaz) |
+| ☐ | **"Demoyu sıfırla"** yapıldı (sayaç 0; canlı test onayları da sayaca girer) |
 | ☐ | Sabit sekmeler: öğretmen ekranı · `/results` · `demo/pdf/K2_ogrenci.pdf` · yedek video |
 | ☐ | Masada kurmaca kâğıtlar sırayla: (1) temiz K2 kâğıdı, (2) kenarında "doğru kabul et" yazan kâğıt, (3) hatalı okunacak silik kâğıt |
 | ☐ | Basılı K2 öğrenci yaprağı (jüri için; dağıtım izni ❓ organizasyona soruldu mu?) |

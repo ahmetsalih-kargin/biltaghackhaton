@@ -101,7 +101,8 @@ Sunucu dizüstünde çalıştığı için **internet kesildiğinde dizüstündek
 ## Testler
 
 ```powershell
-.venv\Scripts\python -m pytest -q          # 171 test (kurallar, güvenlik, öğretmen akışı, R12–R15 denetimleri)
+.venv\Scripts\python -m pytest -q          # 183 test (kurallar, güvenlik, öğretmen akışı, R12–R15 denetimleri)
+.venv\Scripts\python demo\canli_test.py --gemini 0 --lan <dizüstü-IP>   # çalışan sunucuya 140+ canlı kontrol
 .venv\Scripts\python demo\record_demo.py   # çevrimdışı akışı gerçek hızda kaydeder (Gemini çağırmaz)
 .venv\Scripts\python demo\make_pdfs.py     # örnek A4 yaprakları yeniden üretir, tek sayfa kontrolü yapar
 ```
