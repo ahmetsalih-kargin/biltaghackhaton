@@ -20,3 +20,6 @@ eval/images/
 .idea/
 Thumbs.db
 desktop.ini
+
+# Marka simgeleri (Poimon) depoya girer
+!static/brand/*.png

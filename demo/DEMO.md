@@ -41,7 +41,7 @@
 | Telefon sunucuya bağlanamıyor (kırmızı bant) | Demoya dizüstünde `localhost` üzerinden devam edin. |
 | Telefon PIN istiyor | Dizüstü ekranının sağ üstündeki PIN'i girin. |
 | Uygulama tamamen açılmıyor | Yedek videoyu açın; `demo/pdf/` içindeki basılı örnekleri gösterin. |
-| Sunucu yeniden başlatıldı | Oturumlar bellekteydi, sıfırlanır: çözümü yeniden alın (PIN `.env`'de sabit, telefon tekrar PIN istemez). |
+| Sunucu yeniden başlatıldı | Oturumlar bellekteydi, sıfırlanır: çözümü yeniden alın. Telefon PIN'i tekrar sorar (güvenlik için her açılışta yeni bağlantı anahtarı üretilir; PIN `.env`'de sabit). |
 
 ## 4. Yedek demo videosu (OBS Studio)
 

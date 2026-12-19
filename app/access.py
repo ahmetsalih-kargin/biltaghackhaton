@@ -24,7 +24,10 @@ CLIENT_HEADER = "x-kk-client"
 COOKIE = "kk_auth"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # PIN olmadan açılabilen yollar (PIN sayfası ve onun stili)
-PUBLIC_PATHS = {"/pin", "/api/pin", "/static/style.css", "/static/pin.js"}
+PUBLIC_PATHS = {"/pin", "/api/pin", "/static/style.css", "/static/pin.js",
+                # PIN sayfasındaki marka görselleri (öğrenci verisi içermez)
+                "/static/brand/logo-acik.svg", "/static/brand/simge-acik.svg", "/static/brand/favicon.svg",
+                "/static/brand/favicon-32.png", "/static/brand/app-180.png"}
 
 FAIL_WINDOW_S = 300
 FAIL_PER_IP = 5

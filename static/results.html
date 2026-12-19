@@ -3,28 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KâğıtKöprü AI — Sonuç özeti</title>
+  <meta name="theme-color" content="#201D50">
+  <title>Poimon — Sonuç özeti</title>
+  <link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/brand/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="stylesheet" href="/static/style.css">
-  <style>
-    .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-    .metric { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
-    .metric h3 { font-size: .9rem; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
-    .metric .big { font-size: 1.9rem; font-weight: 700; margin: 0; }
-    .metric .sub { font-size: .85rem; color: var(--muted); margin: 6px 0 0; }
-    .metric.pending .big { color: #526964; font-size: 1.2rem; }
-    .honest { background: #f2f8f6; border-left: 4px solid var(--accent); padding: 12px 16px; border-radius: 6px; }
-    h2.section { font-size: 1.05rem; margin: 18px 0 10px; }
-  </style>
 </head>
 <body>
   <header class="top">
-    <h1>KâğıtKöprü AI — Sonuç özeti</h1>
-    <div class="top-actions"><a class="top-link" href="/">Öğretmen ekranı</a>
-      <span id="updated" class="pill">Yükleniyor…</span>
-      <button id="refresh" type="button" class="top-btn">Yenile</button>
+    <a class="brand" href="/" aria-label="Poimon öğretmen ekranı">
+      <img src="/static/brand/logo-acik.svg" alt="Poimon" width="138" height="30">
+      <span class="alt">Sonuç özeti</span>
+    </a>
+    <div class="top-actions">
+      <a class="top-link" href="/">Öğretmen ekranı</a>
+      <span id="updated" class="pill" role="status">Yükleniyor…</span>
+      <button id="refresh" type="button" class="secondary">Yenile</button>
     </div>
   </header>
   <main>
+    <section class="sonuc-baslik">
+      <p class="eyebrow">Doğrulama / Kanıt</p>
+      <h2>Neyi ölçtük, ne çıktı?</h2>
+      <p>Her oran adetiyle birlikte. Ölçülmeyen değer “henüz ölçülmedi” olarak görünür.</p>
+    </section>
+
     <p id="benchNote" class="banner" hidden></p>
 
     <h2 class="section">30 kâğıt doğrulaması</h2>

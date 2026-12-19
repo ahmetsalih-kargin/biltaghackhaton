@@ -3,22 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KâğıtKöprü AI — PIN</title>
+  <meta name="theme-color" content="#201D50">
+  <title>Poimon — Bağlantı PIN’i</title>
+  <link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/brand/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/static/brand/app-180.png">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <header class="top"><h1>KâğıtKöprü AI</h1></header>
+  <header class="top">
+    <span class="brand"><img src="/static/brand/logo-acik.svg" alt="Poimon" width="138" height="30"></span>
+  </header>
   <main class="pairing">
     <section class="card">
-      <h2>Bağlantı PIN'i</h2>
-      <p class="hint">PIN, dizüstündeki öğretmen ekranının üst kısmındaki Telefon PIN’i menüsünde görünür.</p>
+      <img class="simge" src="/static/brand/simge-acik.svg" alt="" width="44" height="52">
+      <h2>Telefonu bağla</h2>
+      <p class="hint">PIN, dizüstündeki öğretmen ekranının üst kısmında, “Telefon PIN’i” menüsünde görünür.</p>
       <form id="pinForm" class="row">
-        <label>PIN
+        <label>6 haneli PIN
           <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" required>
         </label>
         <button type="submit">Bağlan</button>
       </form>
-      <p id="pinMsg" class="muted"></p>
+      <p id="pinMsg" class="muted" role="status"></p>
     </section>
   </main>
   <script src="/static/pin.js"></script>

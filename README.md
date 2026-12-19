@@ -1,4 +1,6 @@
-# KâğıtKöprü AI
+# Poimon (KâğıtKöprü AI)
+
+**Her öğrenciye kendi kâğıdında destek.** Arayüz, `static/brand/` içindeki Poimon görsel kimliğini (logo, simge, renkler, ikonlar) kullanır. DM Sans yazı tipi pakette yoktur; yüklü değilse sistem yazı tipi kullanılır.
 
 Öğrencinin kâğıttaki kesir toplama çözümünü, öğretmen onayıyla aynı gün kişisel bir çalışma yaprağına dönüştüren prototip. BİLTAG Hackathon 2026 ("Eğitim Eşitliğinde Yapay Zekâ") için etkinlik sırasında geliştirilmektedir.
 

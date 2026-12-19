@@ -59,7 +59,8 @@ function render() {
 
   // Öğrenci sayfası
   $("sTitle").textContent = data.student_title;
-  $("sMeta").textContent = `Etkinlik kodu ${data.card} • Sürüm ${data.version} • Kod ${data.session_code} • Malzeme: kalem ve bu sayfa`;
+  // Marka baskı örneği: "5. SINIF / K2 / SÜRÜM 1" (+ anonim öğrenci kodu)
+  $("sMeta").textContent = `5. sınıf / ${data.card} / Sürüm ${data.version} / ${data.session_code}`;
   $("sIntro").textContent = data.intro;
   const box = $("sSections");
   box.innerHTML = "";
@@ -67,7 +68,7 @@ function render() {
 
   // Öğretmen anahtarı
   const t = data.teacher;
-  $("tMeta").textContent = `${heading} • ${t.teacher_label}`;
+  $("tMeta").textContent = `${data.card} / Sürüm ${data.version} / ${data.session_code} — ${t.teacher_label}`;
   $("tQuestion").textContent = `Soru: ${t.question_expr}`;
   $("tLines").innerHTML = "";
   t.approved_lines.forEach((ln) => $("tLines").append(el("li", "", ln)));
