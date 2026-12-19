@@ -44,7 +44,6 @@ function renderScore(s, approved) {
     score.points == null ? "Puanlanabilir soru yok. Satırları kontrol edin." :
     "Doğru sayısı / puanlanan soru sayısı × 100. Belirsiz ve kapsam dışı sorular hesaba katılmaz.");
   if (s.rejected_line_count) scoreNote(host, s.rejected_line_count+" satır filtrelendi. Onaylamadan önce kontrol edin.");
-  if (!approved && s.rationale_outcome) $("detailMode").open = true;
 }
 
 function renderClass(a) {
@@ -72,14 +71,21 @@ function renderClass(a) {
 function renderBatchScores() {
   const host = $("batchScores");
   host.replaceChildren();
+  $("reviewTools").hidden = !batch.items.length;
   if (!batch.items.length) return;
+  const filtered = $("reviewOnly").checked;
+  const flags = batch.items.map(reviewReason);
+  const count = flags.filter(Boolean).length;
+  $("reviewCount").textContent = count+" / "+batch.items.length+" kâğıt";
   const heading = document.createElement("h3");
   heading.textContent = "Mevcut tarama · "+batch.items.length+" kâğıt";
   host.append(heading);
   const points = batch.items.filter(batchApproved).map(it=>it.session.score?.points).filter(Number.isFinite);
   const avg = points.length ? (points.reduce((x,y)=>x+y,0)/points.length).toLocaleString("tr-TR",{maximumFractionDigits:1}) : "—";
   scoreNote(host,"Onaylı ortalama "+avg+" · "+points.length+" puanlı kâğıt. Taslaklar ortalamaya dahil edilmez.");
+  if (filtered && !count) scoreNote(host,"Şu anda ek inceleme gereken kâğıt yok.");
   batch.items.forEach((it,i)=>{
+    if (filtered && !flags[i]) return;
     const row = document.createElement("button");
     row.className = "secondary batchScore";
     row.type = "button";
@@ -87,7 +93,21 @@ function renderBatchScores() {
     row.disabled = !it.session;
     row.textContent = (it.code || "Sayfa "+(i+1))+" · "+(score ? (batchApproved(it) ? "Onaylı" : "Taslak")+" · "+
       (score.points == null ? "Puan yok" : score.points+"/100")+" · "+score.correct+" doğru · "+score.wrong+" yanlış · "+score.excluded+" dışarıda" : BATCH_STATUS[it.state]);
-    row.onclick = () => batchOpen(i);
+    if (flags[i]) row.textContent += " · "+flags[i];
+    row.onclick = () => batchOpen(i, filtered);
     host.append(row);
   });
+}
+
+// Bu önceliklendirme puanı ve öğretmen onayını değiştirmez.
+function reviewReason(it) {
+  if (batchApproved(it) || ["waiting","reading"].includes(it.state)) return "";
+  const s = it.session;
+  if (!s?.score || !s.lines.length) return "Okuma kontrolü";
+  if (s.score.mismatch) return "Soru uyuşmuyor";
+  if (it.filteredLines || s.rejected_line_count) return "Filtrelenen satır";
+  if (s.score.excluded) return "Puan dışı soru";
+  const types = Object.entries(s.score.patterns).filter(([,n])=>n>0);
+  if (types.length > 1) return "Birden fazla hata türü";
+  return types.length && types[0][1] > 1 ? "Tekrarlanan "+types[0][0] : "";
 }

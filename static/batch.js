@@ -4,7 +4,7 @@
 // Sunucuda yeni uç nokta yok; app.js'teki küçültme, üstveri silme, okuma ve oturum işlevleri kullanılır.
 "use strict";
 
-const batch = { items: [], running: false, stop: false, current: -1, navigation: 0, nextRead: 0 };
+const batch = { items: [], running: false, stop: false, current: -1, navigation: 0, nextRead: 0, filtered: false };
 
 function batchApproved(it) {
   const s = it.session;
@@ -12,11 +12,12 @@ function batchApproved(it) {
 }
 
 // İncelenecek sıradaki kâğıt: oturumu olan ve henüz onaylanmamış ilk kâğıt (after'dan sonra, sonra baştan).
-function batchNextIndex(after = -1) {
+function batchNextIndex(after = -1, filtered = batch.filtered) {
   const n = batch.items.length;
   for (let k = 1; k <= n; k++) {
     const i = (after + k + n) % n;
-    if (batch.items[i].session && !batchApproved(batch.items[i])) return i;
+    if (batch.items[i].session && !batchApproved(batch.items[i]) &&
+        (!filtered || reviewReason(batch.items[i]))) return i;
   }
   return -1;
 }
@@ -27,15 +28,16 @@ function renderBatchNav() {
   $("batchNav").hidden = !show;
   if (!show) return;
   const withSession = batch.items.filter((x) => x.session).length;
-  const left = batch.items.filter((x) => x.session && !batchApproved(x)).length;
+  const left = batch.items.filter((x) => x.session && !batchApproved(x) && (!batch.filtered || reviewReason(x))).length;
   $("batchNavText").textContent = `Toplu tarama: ${it.code} · ${batch.current + 1}/${batch.items.length}` +
-    ` · incelenecek ${left}/${withSession}`;
-  $("batchPrev").disabled = batch.current <= 0;
+    (batch.filtered ? ` · ek inceleme bekleyen ${left}` : ` · incelenecek ${left}/${withSession}`);
+  $("batchPrev").disabled = !batch.items.slice(0,batch.current).some(x=>x.session && (!batch.filtered || reviewReason(x)));
+  $("batchBack").textContent = batch.filtered ? "Filtreye dön" : "Sıraya dön";
   const next = batchNextIndex(batch.current);
   $("batchNext").disabled = next === -1 || next === batch.current;
   $("batchNext").textContent = next === -1 || next === batch.current ? "Sırada başka kâğıt yok" : `Sıradaki: ${batch.items[next].code} →`;
 }
-const BATCH_MAX = 40;
+const BATCH_MAX = 50;
 const BATCH_GAP_MS = 5500;     // Sunucudaki dakikada 12 model çağrısı sınırının altında kalır
 
 const BATCH_STATUS = {
@@ -58,7 +60,7 @@ function renderBatch() {
   list.replaceChildren();
   const done = batch.items.filter((it) => it.state !== "waiting" && it.state !== "reading").length;
   const approved = batch.items.filter(batchApproved).length;
-  const first = batchNextIndex();
+  const first = batchNextIndex(-1, false);
   $("batchReview").hidden = first === -1;
   if (first !== -1) $("batchReview").textContent = `İncele: ${batch.items[first].code} →`;
   $("batchInfo").textContent = batch.items.length
@@ -87,7 +89,7 @@ function renderBatch() {
       open.className = isApproved ? "secondary" : "";      // incelenmemiş kâğıt: dolu (ana eylem)
       open.textContent = isApproved ? "Tekrar aç" : "İncele";
       open.setAttribute("aria-label", `${it.code} kâğıdını ${isApproved ? "tekrar aç" : "incele"}`);
-      open.addEventListener("click", () => batchOpen(i));
+      open.addEventListener("click", () => batchOpen(i, false));
       actions.append(open);
     }
     if (!batch.running && !it.session?.lines.length && ["quota", "error", "unavailable"].includes(it.state) && (it.blob || it.file)) {
@@ -118,6 +120,7 @@ async function batchReadOne(it, question) {
   if (res.status === 401) { location.href = "/pin"; throw new Error("PIN gerekli"); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+  it.filteredLines = data.rejected_line_count || 0;
   const s = await api("POST", "/api/session", { batch: true, session_code: "T01", question_expr: question, photo_status: data.status });
   if (!s.ok) throw new Error(s.data.detail || "oturum açılamadı");
   it.code = s.data.session_code;
@@ -196,13 +199,15 @@ async function batchClear() {
   }
   batch.stop = false;
   batch.items = [];
+  batch.filtered = false;
+  $("reviewOnly").checked = false;
   batch.current = -1;
   renderBatch();
   renderBatchNav();
 }
 
 // Kâğıdı ana akışta aç: satırlar, önizleme ve karar adımları sunucudaki güncel oturumdan gelir.
-async function batchOpen(i) {
+async function batchOpen(i, filtered = batch.filtered) {
   const it = batch.items[i];
   const nav = ++batch.navigation;
   if (!it?.session || !await batchSaved() || nav !== batch.navigation) return;
@@ -228,6 +233,7 @@ async function batchOpen(i) {
   $("readInfo").textContent = it.state === "ok" ? "Toplu taramadan açıldı. Satırları görselle karşılaştırın."
     : `Toplu tarama: ${BATCH_STATUS[it.state] || it.state}.`;
   if (it.state !== "ok") $("manualBox").open = true;
+  batch.filtered = filtered;
   batch.current = i;
   renderDecision();
   renderBatchNav();
@@ -247,15 +253,20 @@ $("batchFiles").addEventListener("change", (e) => {
   e.target.value = "";
 });
 $("batchClear").addEventListener("click", batchClear);
-$("batchReview").addEventListener("click", () => { const i = batchNextIndex(); if (i !== -1) batchOpen(i); });
+$("reviewOnly").addEventListener("change", renderBatchScores);
+$("batchReview").addEventListener("click", () => { const i = batchNextIndex(-1, false); if (i !== -1) batchOpen(i, false); });
 $("batchNext").addEventListener("click", () => {
   const i = batchNextIndex(batch.current);
   if (i !== -1) batchOpen(i);
 });
 $("batchPrev").addEventListener("click", () => {
-  for (let i = batch.current - 1; i >= 0; i--) if (batch.items[i].session) { batchOpen(i); return; }
+  for (let i = batch.current - 1; i >= 0; i--) {
+    const it = batch.items[i];
+    if (it.session && (!batch.filtered || reviewReason(it))) { batchOpen(i); return; }
+  }
 });
 $("batchBack").addEventListener("click", () => {
+  if (batch.filtered) { showPanel("sStats"); return; }
   showPanel("s1");
   $("batchBox").open = true;
   $("batchBox").scrollIntoView({ behavior: "smooth", block: "start" });

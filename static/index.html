@@ -86,7 +86,7 @@
       </details>
       <details id="batchBox">
         <summary><svg class="ikon kucuk" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10M18 15v6M15 18h6"/></svg>Toplu tarama (deneme)</summary>
-        <p class="hint">Okulun tarayıcısının kaydettiği JPEG/PNG sayfaları birlikte seçin. Sayfalar sırayla okunur (dakikada en fazla 12) ve
+        <p class="hint">En fazla 50 JPEG/PNG sayfası seçin. Sayfalar sırayla okunur (dakikada en fazla 12) ve
           tarama sırasına göre geçici kod alır (T01, T02…). Her kâğıdı açıp satırları görselle karşılaştırın ve kararı tek tek verin.
           Görseller yalnızca bu sayfanın belleğinde tutulur; <strong>tarayıcının bilgisayara kaydettiği dosyaları işiniz bitince silin.</strong></p>
         <label class="file-btn secondary-file">
@@ -157,7 +157,7 @@
         <button id="questionFixBtn" type="button" class="secondary" hidden></button>
       </div>
       <details id="detailMode">
-        <summary>Detaylı incele · gerekçe ve çalışma yaprağı</summary>
+        <summary>Detaylı incele · isteğe bağlı</summary>
         <p class="hint">Gerekçe isteğe bağlıdır. Kişisel yaprak için yanılgıyı doğrulayın. Yeni gerekçe önceki onayı kaldırır.</p>
       <blockquote id="teacherQuestion" class="quote"></blockquote>
       <p class="hint">Öğrencinin cevabını dinleyin ve en yakın gerekçeyi seçin. Tek cevapla kesin etiket verilmez.</p>
@@ -204,6 +204,10 @@
     <section class="card" id="panel-sStats" aria-labelledby="sStats" hidden>
       <h2 id="sStats">Sınıf analizi</h2>
       <div id="classScore" aria-live="polite"></div>
+      <div id="reviewTools" hidden>
+        <label><input type="checkbox" id="reviewOnly">Sadece inceleme gerekenleri göster</label>
+        <span id="reviewCount" role="status"></span>
+      </div>
       <div id="batchScores"></div>
       <h3>Oturum özeti</h3>
       <p class="lead">Anonim sayılar. İsim veya çözüm içeriği tutulmaz.</p>

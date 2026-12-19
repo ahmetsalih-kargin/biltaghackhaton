@@ -154,6 +154,7 @@ def run():
 
                 delay.set()
                 p.click('[data-panel="s3"]')
+                p.click("#detailMode summary")
                 p.click('[data-go="s4"]')
                 with p.expect_response(lambda r: r.url.endswith("/exercises"), timeout=18000) as late:
                     p.click("#proposeBtn")

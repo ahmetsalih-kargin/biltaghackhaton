@@ -137,6 +137,67 @@ def check(browser, url, width):
     page.context.close()
 
 
+def check_review_queue(browser, url):
+    """50 yerel kâğıt, gerçek oturum API'si, temsili okuma yanıtları."""
+    from pathlib import Path
+    p = browser.new_page(viewport={"width": 360, "height": 800})
+    p.set_default_timeout(7000)
+    errors = []
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    bad = "1) 3/4 + 1/2 = 4/6"
+    good = "1) 1/4 + 2/4 = 3/4"
+    samples = {2: [bad, "2) 1/2 + 1/4 = 2/6"], 4: [bad, "2) 1/2 + 1/4 = 2/4"],
+               6: ["1) 1/2 + 1/4 ="], 7: [bad], 9: []}
+    reads = []
+
+    def read(route):
+        i = len(reads) + 1
+        reads.append(i)
+        route.fulfill(json={"status": "unreadable" if i == 9 else "ok",
+                            "lines": samples.get(i, [good]), "rejected_line_count": int(i == 50)})
+
+    def speed_up(route):
+        response = route.fetch()
+        route.fulfill(response=response, body=response.text().replace("BATCH_GAP_MS = 5500", "BATCH_GAP_MS = 0"))
+
+    p.route("**/static/batch.js", speed_up)
+    p.route("**/api/read?*", read)
+    p.goto(url)
+    p.click("#batchBox summary")
+    image = Path("static/brand/app-180.png").read_bytes()
+    p.set_input_files("#batchFiles", [dict(name=f"{i}.png", mimeType="image/png", buffer=image)
+                                      for i in range(51)])
+    p.locator("#batchClear").wait_for(timeout=40000)
+    assert len(reads) == 50
+    p.click('[data-panel="sStats"]')
+    rows = p.locator("#batchScores button")
+    rows.first.wait_for()
+    assert rows.count() == 50
+    p.check("#reviewOnly")
+    assert [x.split()[0] for x in rows.all_inner_texts()] == ["T02","T04","T06","T09","T50"]
+    assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    rows.first.click()
+    p.click('#panel-s2 [data-go="s3"]')
+    assert p.is_hidden("#teacherQuestion")
+    p.click("#quickApprove")
+    p.click("#quickNext")
+    p.locator("#batchNavText").filter(has_text="T04").wait_for()
+    p.click("#batchNext")
+    p.locator("#batchNavText").filter(has_text="T06").wait_for()
+    p.click('#panel-s2 [data-go="s3"]')
+    assert p.is_hidden("#teacherQuestion")
+    p.click("#detailMode summary")
+    assert "kendi sözlerinle" in p.inner_text("#teacherQuestion")
+    p.click('[data-panel="s2"]')
+    p.click("#batchBack")
+    p.locator("#reviewCount").filter(has_text="4 / 50").wait_for()
+    p.uncheck("#reviewOnly")
+    assert rows.count() == 50
+    assert not errors, errors
+    print("50 pages, optional rationale, review filter, navigation OK")
+    p.context.close()
+
+
 if __name__ == "__main__":
     netcheck.internet_ok = lambda: False
     server = uvicorn.Server(uvicorn.Config(main.app,host="127.0.0.1",port=0,log_level="error"))
@@ -150,6 +211,7 @@ if __name__ == "__main__":
             browser = pw.chromium.launch(channel="chrome",headless=True)
             for width in (360,1366):
                 check(browser,url,width)
+            check_review_queue(browser,url)
             browser.close()
     finally:
         server.should_exit = True

@@ -326,6 +326,11 @@ h2.section { font-size: 20px; margin: 12px 0 0; }
 .scoreGrid strong { display:block; font-size:clamp(21px,3vw,29px); line-height:1.3; margin-bottom:5px; }
 .scoreBar { display:grid; grid-template-columns:1.6fr 1fr 36px; gap:14px; align-items:center; margin:14px 0; font-size:14px; }
 .scoreBar progress { width:100%; accent-color:var(--mor); }
+#reviewTools { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;
+  background:var(--mor-acik); border-radius:12px; padding:8px 14px; margin:18px 0 12px; }
+#reviewTools label { display:flex; align-items:center; gap:10px; cursor:pointer; min-height:44px; margin:0; }
+#reviewOnly { width:20px; height:20px; min-height:20px; flex:none; accent-color:var(--mor); }
+#reviewCount { font-size:14px; font-weight:700; color:var(--mor); }
 button.batchScore { margin-bottom:6px; width:100%; justify-content:flex-start; text-align:left; }
 @media(max-width:650px) {
   .scoreGrid { grid-template-columns:1fr 1fr; }

@@ -332,6 +332,7 @@ function currentLines() {
 // ---------- Karar adımları (3–5) ----------
 const panelButtons = [...document.querySelectorAll(".steps button")];
 function showPanel(id, scroll = true) {
+  if (id !== "s3") $("detailMode").open = false;
   const target = panelButtons.find(b => b.dataset.panel === (["s4","s5"].includes(id) ? "s3" : id));
   if (!target) return;
   for (const section of document.querySelectorAll("section[id^=panel-]")) {
