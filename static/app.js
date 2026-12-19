@@ -557,14 +557,16 @@ async function readPhoto(file) {
   const roundTrip = Math.round(performance.now() - t0);
   const parts = [`Model: ${data.model}`, `model ${data.elapsed_ms} ms`, `toplam ${roundTrip} ms`];
   if (data.rejected_line_count) parts.push(`${data.rejected_line_count} satır filtrelendi`);
-  if (data.non_math_text_detected) parts.push("kâğıtta matematik dışı yazı var");
+  // Modelin "matematik dışı yazı" bayrağı 30 kâğıtlık ölçümde ayırt edici çıkmadı
+  // (kâğıt kodu bile açıyor). Bu yüzden yalnızca bilgi notu; bant göstermez.
+  if (data.non_math_text_detected) parts.push("model: kâğıtta işlem dışı yazı olabilir");
   $("readInfo").textContent = parts.join(" · ");
 
   if (data.status !== "ok") {
     showBanner(STATUS_TEXT[data.status] || "Okuma tamamlanamadı.", data.status === "unreadable" ? "warn" : "err");
     $("manualBox").open = true;
-  } else if (data.non_math_text_detected || data.rejected_line_count) {
-    showBanner("Kâğıtta işlem dışı yazı bulundu; satırlara alınmadı. Satırları görselle karşılaştırın.");
+  } else if (data.rejected_line_count) {
+    showBanner(`${data.rejected_line_count} satır işlem olmadığı için alınmadı. Satırları görselle karşılaştırın.`);
   }
 
   // Yeni çözüm için oturum sürümünü sunucu belirler.

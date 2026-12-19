@@ -23,9 +23,9 @@
 | :--- | :--- | :--- |
 | **M1 — Problem** | Rabia | Kareli defter kâğıdını kaldırır. Ekrana dokunulmaz. |
 | **M2 — Canlı okuma** | Ahmet | Telefonda **Fotoğraf çek / seç** → kâğıt (1). Ekranda görüntü ve okunan satır yan yana. "Model okur, kurallar hesaplar, öğretmen onaylar." |
-| **M3 — Kritik an** | Ahmet | Okunan satırda bir rakamı düzelt → **"önceki onay düştü, yazdırma kilitlendi"** bandı. Kâğıt (2): kenar notu satırlara girmez, "kâğıtta işlem dışı yazı bulundu" uyarısı çıkar. |
+| **M3 — Kritik an** | Ahmet | Okunan satırda bir rakamı düzelt → **"önceki onay düştü, yazdırma kilitlendi"** bandı. Kâğıt (2): kenar notu satırlara girmez; işlem olmayan bir satır sızarsa güvenlik filtresi onu atar ve "… satır işlem olmadığı için alınmadı" bandı çıkar. (Modelin "işlem dışı yazı olabilir" notu yalnızca okuma bilgisinde görünür: 30 kâğıtlık ölçümde kâğıt kodu bile bu notu açtığı için uyarı bandı olarak kullanılmıyor.) |
 | **M4 — Üret → Doğrula** | Ahmet | Gerekçe "Aynı kuralı tekrarladı" → K2 → **Onayla** → **Alıştırma öner**. Elenen öneri gerekçesiyle görünür; biri seçilir. |
-| **M5 — Sınıfa geçiş** | Ahmet & Rabia | **Çalışma yaprağını hazırla** → yeni sekmede A4 yaprak → **Tahta modu**. Basılı K2 yaprağı jüriye. |
+| **M5 — Sınıfa geçiş** | Ahmet & Rabia | **Çalışma yaprağını aç** → yeni sekmede A4 yaprak → **Tahta modu**. Basılı K2 yaprağı jüriye. |
 | **M6 — Kanıt ve sınır** | Rabia | `/results` sekmesi: 30 kâğıt tablosu (adet + oran), süreler, "henüz ölçülmedi" olanlar dürüstçe. |
 | **M7 — Çevrimdışı** | Ahmet | **Dizüstünde** Wi-Fi'yi kapat → sarı bant → elle giriş → onay → yaprak yine çalışır. (Hotspot telefondaysa telefon–dizüstü bağlantısı da kopar; bu gösteri dizüstünde yapılır.) |
 | **M8 — Öğretmen görüşü** | Rabia | Yalnızca gerçekten yapıldıysa. |
@@ -43,7 +43,19 @@
 | Uygulama tamamen açılmıyor | Yedek videoyu açın; `demo/pdf/` içindeki basılı örnekleri gösterin. |
 | Sunucu yeniden başlatıldı | Oturumlar bellekteydi, sıfırlanır: çözümü yeniden alın. Telefon PIN'i tekrar sorar (güvenlik için her açılışta yeni bağlantı anahtarı üretilir; PIN `.env`'de sabit). |
 
-## 4. Yedek demo videosu (OBS Studio)
+## 4. Yedek demo videoları
+
+### 4.1. Çevrimdışı akış (otomatik kayıt, hazır)
+
+`demo/video/poimon_yedek_cevrimdisi.mp4`: elle giriş → K2 örüntüsü → gerekçe → onay → satır değişince onayın düşmesi → yeniden onay → çevrimdışı alıştırma → A4 yaprak, öğretmen anahtarı, tahta modu → ölçüm özeti. Gerçek hızda ve kesintisiz; uygulama gerçek fare ve klavye olaylarıyla sürülür. Alt yazılar ve imleç gösterim katmanıdır. Yeniden üretmek için (Gemini çağırmaz, ayrı portta geçici sunucu açar):
+
+```powershell
+.venv\Scripts\python demo\record_demo.py
+```
+
+Bu videoda **fotoğraf okuma yoktur**; sentetik görselle "okunmuş gibi" gösterilmez.
+
+### 4.2. Fotoğraf okuma (OBS Studio ile elle kaydedilecek)
 
 1. Ekran çözünürlüğünü sunum çözünürlüğüne ayarlayın; tarayıcı yakınlaştırması %100.
 2. OBS'de **Ekran Yakalama** + mikrofon (anlatım isteğe bağlı). Kayıt biçimi MP4.
