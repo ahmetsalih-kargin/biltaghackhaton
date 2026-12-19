@@ -27,6 +27,20 @@ from app.schemas import (Approval, ExerciseChoice, ExerciseRequest, LinesUpdate,
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("kagitkopru")
 
+
+class _ProactorResetFilter(logging.Filter):
+    """Windows'ta istemci (ör. iPhone Safari) bağlantıyı sert kapatınca asyncio'nun bastığı
+    zararsız `_call_connection_lost` / ConnectionResetError izlerini gizler. İstek zaten
+    tamamlanmıştır; uygulama etkilenmez. Diğer asyncio hataları olduğu gibi görünür."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        exc = record.exc_info[1] if record.exc_info else None
+        return not (isinstance(exc, ConnectionResetError)
+                    and "_call_connection_lost" in record.getMessage())
+
+
+logging.getLogger("asyncio").addFilter(_ProactorResetFilter())
+
 # Plan §7.1: Görsel multipart ile DEĞİL ham gövde ile alınır. Kurulu Starlette sürümü
 # multipart dosyalarını 1 MB üstünde SpooledTemporaryFile ile diske yazıyor.
 MAX_IMAGE_BYTES = 2 * 1024 * 1024

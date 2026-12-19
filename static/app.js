@@ -182,6 +182,71 @@ async function persistLines(seq) {
   renderDecision();
 }
 
+// ---------- Soru uyumu ----------
+// Kural motoru sonucu SEÇİLİ soruya göre değerlendirir. Öğrencinin ilk satırındaki işlem
+// başka bir soruysa (ör. listede varsayılan soru unutulmuşsa) sonuç sessizce BELİRSİZ çıkar.
+// Bu yüzden uyumsuzluk açıkça gösterilir; listede karşılığı varsa tek tıkla düzeltilir.
+const ADD_RE = /^\s*(\d{1,3})\s*\/\s*(\d{1,3})\s*\+\s*(\d{1,3})\s*\/\s*(\d{1,3})\s*$/;
+
+function addOperands(text) {
+  const m = ADD_RE.exec(String(text || "").split("=")[0]);
+  return m ? [[+m[1], +m[2]], [+m[3], +m[4]]] : null;
+}
+
+function sameAddition(x, y) { // toplama sırası önemsiz: 1/4 + 1/2 ile 1/2 + 1/4 aynı soru
+  const key = (o) => o.map(([n, d]) => `${n}/${d}`).sort().join("+");
+  return key(x) === key(y);
+}
+
+function questionMismatch() {
+  const s = state.session;
+  if (!s || state.dirty) return null;
+  const seen = addOperands(currentLines()[0]);
+  const selected = addOperands($("question").value);
+  if (!seen || !selected || sameAddition(seen, selected)) return null;
+  const option = [...$("question").options].find((o) => {
+    const ops = addOperands(o.value);
+    return ops && sameAddition(ops, seen);
+  });
+  return { seen: seen.map(([n, d]) => `${n}/${d}`).join(" + "), selected: $("question").value, option };
+}
+
+function renderQuestionHint() {
+  const m = questionMismatch();
+  $("questionHint").hidden = !m;
+  if (!m) return;
+  $("questionHintText").textContent =
+    `Satırdaki işlem ${m.seen}, seçili soru ${m.selected}. Kurallar seçili soruya göre değerlendirir; ` +
+    (m.option ? "doğru soruyu seçin." : "bu işlem soru listesinde yok, sonuç güvenilir değil.");
+  const btn = $("questionFixBtn");
+  btn.hidden = !m.option;
+  if (m.option) {
+    btn.textContent = `Soruyu ${m.option.value} yap (satırlar korunur)`;
+    btn.dataset.value = m.option.value;
+  }
+}
+
+// Okunan/girilen satırları koruyarak oturumu doğru soruyla yeniden açar (fotoğraf yeniden çekilmez).
+async function switchQuestion(value) {
+  const s = state.session;
+  if (!s || state.dirty) return;
+  const lines = currentLines();
+  const channel = state.channel;
+  const photoStatus = s.photo_status || null;
+  $("questionFixBtn").disabled = true;
+  bumpVersion();
+  $("question").value = value;
+  drawFractions();
+  showBanner("");
+  state.exerciseResult = null;
+  const started = await startSession(photoStatus);
+  $("questionFixBtn").disabled = false;
+  if (!started) return;
+  state.channel = channel;
+  renderLines(lines);
+  await saveLines();
+}
+
 // ---------- Satır listesi ----------
 function renderLines(lines) {
   const ol = $("lines");
@@ -235,6 +300,7 @@ function renderDecision() {
     : (cfg && cfg.cards[pattern] ? `${pattern} · ${cfg.cards[pattern].teacher_label}` : pattern);
   $("engineTag").innerHTML = s && s.diagnosis.engine === "stub" ? '<span class="tag">geçici kural motoru</span>' : "";
   $("patternReason").textContent = s ? (s.diagnosis.reason || "") : "";
+  renderQuestionHint();
   $("teacherQuestion").textContent = s ? s.teacher_question : "";
 
   const rb = $("rationaleButtons");
@@ -657,6 +723,7 @@ $("unreadable").addEventListener("click", () => {
   $("manualText").focus();
 });
 
+$("questionFixBtn").addEventListener("click", (e) => switchQuestion(e.currentTarget.dataset.value));
 $("approveBtn").addEventListener("click", approve);
 $("proposeBtn").addEventListener("click", proposeExercises);
 $("defaultExerciseBtn").addEventListener("click", () => chooseExercise(null));

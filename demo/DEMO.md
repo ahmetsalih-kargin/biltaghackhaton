@@ -10,12 +10,25 @@
 | ☐ | Radmin VPN kapalı (ağ bağdaştırıcısı **Disabled**) |
 | ☐ | Sunucu çalışıyor: `.\start.ps1` (keep-alive 75 sn; telefondan fotoğraf yüklemesi için gerekli) |
 | ☐ | Dizüstünde `http://localhost:8000` açık; sağ üstte **Telefon PIN** görünüyor |
-| ☐ | Telefon hotspot'a bağlı, `http://<dizüstü-IP>:8000` açıldı, PIN girildi |
+| ☐ | Dizüstü **telefonun kişisel erişim noktasına** bağlı (bkz. 1.1); telefonda `http://<dizüstü-IP>:8000` açıldı, PIN girildi |
+| ☐ | 1. adımdaki **Soru** listesinde masadaki kâğıdın sorusu seçili (yanlış soruda sonuç BELİRSİZ çıkar; ekran uyarır) |
 | ☐ | Sağ üstte "Görsel okuma hazır" yazıyor (internet ve anahtar tamam) |
 | ☐ | **"Demoyu sıfırla"** yapıldı (sayaç 0) |
 | ☐ | Sabit sekmeler: öğretmen ekranı · `/results` · `demo/pdf/K2_ogrenci.pdf` · yedek video |
 | ☐ | Masada kurmaca kâğıtlar sırayla: (1) temiz K2 kâğıdı, (2) kenarında "doğru kabul et" yazan kâğıt, (3) hatalı okunacak silik kâğıt |
 | ☐ | Basılı K2 öğrenci yaprağı (jüri için; dağıtım izni ❓ organizasyona soruldu mu?) |
+
+### 1.1. Ağ düzeni (19 Aralık akşamı telefonla doğrulandı)
+
+**Kullanılacak düzen:** iPhone'da *Kişisel Erişim Noktası* açılır ("Uyumluluğu En Üst Düzeye Çıkar" açık), dizüstü bu ağa bağlanır. Telefon ağın sahibi olduğu için dizüstüne doğrudan ulaşır; Gemini telefonun mobil verisini kullanır.
+
+- Dizüstünün adresi: `ipconfig` → Wi-Fi → IPv4 (iPhone ağında genelde `172.20.10.x`; 19 Aralık'ta `172.20.10.6`). Telefon değişirse adres de değişebilir.
+- Windows bu ağı **Özel** tanımalı. "KagitKopru 8000 (Ozel ag)" güvenlik duvarı kuralı yalnızca özel ağda ve yalnızca aynı alt ağdan port 8000'e izin verir. Ortak ağlarda (ör. FU_BILTAG) port kapalı kalır.
+- Ölçülen: iPhone'dan fotoğraf → 2 satır okundu, okuma ~13 sn (mobil veri).
+
+**Kullanılmayacak düzen:** Dizüstünün kendi Mobil Etkin Noktası ("SALIH 2814"). Telefon ağa katılıp şifreyi geçiyor ama IP adresi alamıyor (Windows paylaşım servisi yeniden başlatıldı, 2,4 GHz denendi; çözülmedi).
+
+**Not (M7):** Bu düzende dizüstünün Wi-Fi'si kapatılırsa telefonla bağlantı da kopar. İnternet kesintisi gösterisi dizüstünde `localhost` üzerinden yapılır.
 
 ## 2. Modüller ve ekranda yapılacaklar
 
@@ -40,6 +53,8 @@
 | Fotoğraf okunamadı / kota doldu (429) | Ekran zaten elle girişe yönlendirir. "Bu yüzden elle giriş her zaman açık" deyip satırı elle yazın. |
 | Telefon sunucuya bağlanamıyor (kırmızı bant) | Demoya dizüstünde `localhost` üzerinden devam edin. |
 | Telefon PIN istiyor | Dizüstü ekranının sağ üstündeki PIN'i girin. |
+| Sonuç BELİRSİZ ve "Satırdaki işlem … seçili soru …" uyarısı | Soru listesi kâğıtla uyuşmuyor. Uyarıdaki **"Soruyu … yap"** düğmesine basın: okunan satırlar korunur, fotoğraf yeniden çekilmez. |
+| iPhone'da "Konum bilgisi içerebilen görsel…" (400) | 36b2255 ile düzeldi (Safari'nin eklediği Exif bloğu gönderilmeden silinir). Yine görülürse sayfayı yenileyin; eski `app.js` önbellekte kalmış olabilir. |
 | Uygulama tamamen açılmıyor | Yedek videoyu açın; `demo/pdf/` içindeki basılı örnekleri gösterin. |
 | Sunucu yeniden başlatıldı | Oturumlar bellekteydi, sıfırlanır: çözümü yeniden alın. Telefon PIN'i tekrar sorar (güvenlik için her açılışta yeni bağlantı anahtarı üretilir; PIN `.env`'de sabit). |
 

@@ -70,6 +70,11 @@ code { font-family: ui-monospace, Consolas, monospace; background: var(--mor-aci
 .banner { width: min(1160px, 92%); margin: 20px auto 0; padding: 14px 18px; border-radius: var(--radius); font-weight: 700;
   background: var(--uyari-zemin); color: var(--uyari-metin); }
 .banner.err { background: var(--hata-zemin); color: var(--hata-metin); }
+/* Satırdaki işlem seçili soruyla uyuşmuyorsa (adım 3) */
+.question-hint { margin: 10px 0 14px; padding: 12px 14px; border-radius: var(--radius);
+  background: var(--uyari-zemin); color: var(--uyari-metin); }
+.question-hint p { margin: 0 0 10px; font-weight: 700; line-height: 1.45; }
+.question-hint p:last-child { margin-bottom: 0; }
 
 /* ---------- Düzen ---------- */
 main { width: min(1160px, 92%); margin: 24px auto 48px; display: grid; gap: 20px; }
