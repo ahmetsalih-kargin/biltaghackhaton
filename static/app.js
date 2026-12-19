@@ -26,11 +26,22 @@ const state = {
 };
 
 // ---------- Yardımcılar ----------
+// Bant yapışkandır (sayfa kaydırılsa da görünür); öğretmen "Kapat" ile kaldırabilir.
 function showBanner(text, kind = "warn") {
   const b = $("banner");
-  b.textContent = text;
+  b.replaceChildren();
   b.className = "banner" + (kind === "err" ? " err" : "");
   b.hidden = !text;
+  if (!text) return;
+  const msg = document.createElement("span");
+  msg.textContent = text;
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "banner-close";
+  close.textContent = "Kapat";
+  close.setAttribute("aria-label", "Uyarıyı kapat");
+  close.addEventListener("click", () => { b.hidden = true; });
+  b.append(msg, close);
 }
 
 function setPreview(blob) {

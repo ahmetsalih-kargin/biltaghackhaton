@@ -24,8 +24,11 @@
     </div>
   </header>
 
-  <div id="netBand" class="net-band" role="status" hidden></div>
-  <div role="alert" id="banner" class="banner" hidden></div>
+  <!-- Yapışkan: sayfa kaydırılsa da (ör. telefonda 2. adımda satır düzeltilirken) uyarılar görünür kalır -->
+  <div class="alerts">
+    <div id="netBand" class="net-band" role="status" hidden></div>
+    <div role="alert" id="banner" class="banner" hidden></div>
+  </div>
 
   <main>
     <section class="hero" aria-label="Ders">

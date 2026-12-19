@@ -15,6 +15,7 @@
   --mor-acik: #EFEEFD;
   --mor-cizgi: #D9D6FA;
   --yesil-acik: #E3F5EE;
+  --yesil-metin: #006B52; /* açık yeşil zeminde metin: 5,75:1 (marka yeşili 4,47:1 kalıyordu) */
   --cizgi: #E6E5ED;
   --soluk: #57557A;      /* ikincil metin (kâğıt üzerinde ≥ 6:1) */
   --pasif: #E6E5ED;
@@ -54,7 +55,7 @@ code { font-family: ui-monospace, Consolas, monospace; background: var(--mor-aci
 .pill { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; padding: 8px 14px;
   border-radius: 999px; background: var(--mor-acik); color: var(--murekkep); }
 .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.pill.ok { background: var(--yesil-acik); color: var(--yesil); }
+.pill.ok { background: var(--yesil-acik); color: var(--yesil-metin); }
 .pill.off { background: var(--uyari-zemin); color: var(--uyari-metin); }
 #pinBox { position: relative; margin: 0; }
 #pinBox summary { list-style: none; cursor: pointer; font-weight: 700; min-height: 44px; display: inline-flex; align-items: center;
@@ -67,8 +68,14 @@ code { font-family: ui-monospace, Consolas, monospace; background: var(--mor-aci
 .net-band { padding: 12px max(4%, calc((100% - 1160px) / 2)); font-size: 15px; font-weight: 700;
   background: var(--uyari-zemin); color: var(--uyari-metin); border-bottom: 1px solid #EDD9A0; }
 .net-band.err { background: var(--hata-zemin); color: var(--hata-metin); border-bottom-color: #F3C2C9; }
-.banner { width: min(1160px, 92%); margin: 20px auto 0; padding: 14px 18px; border-radius: var(--radius); font-weight: 700;
-  background: var(--uyari-zemin); color: var(--uyari-metin); }
+.alerts { position: sticky; top: 0; z-index: 40; }
+.alerts .banner { box-shadow: 0 6px 20px rgba(32, 29, 80, .16); }
+.banner { width: min(1160px, 92%); margin: 20px auto 0; padding: 10px 10px 10px 18px; border-radius: var(--radius); font-weight: 700;
+  background: var(--uyari-zemin); color: var(--uyari-metin); display: flex; align-items: center; gap: 12px; }
+.banner[hidden] { display: none; }
+.banner > span { flex: 1; line-height: 1.45; }
+.banner-close { flex: none; min-height: 40px; min-width: 64px; padding: 0 12px; font-size: 14px;
+  background: rgba(255, 255, 255, .7); color: inherit; border: 1px solid currentColor; }
 .banner.err { background: var(--hata-zemin); color: var(--hata-metin); }
 /* Satırdaki işlem seçili soruyla uyuşmuyorsa (adım 3) */
 .question-hint { margin: 10px 0 14px; padding: 12px 14px; border-radius: var(--radius);
@@ -208,7 +215,7 @@ summary { cursor: pointer; font-weight: 700; color: var(--mor); min-height: 44px
 .exercise-list .ctx { margin: 6px 0; }
 .exercise-list .why { color: var(--hata-metin); font-weight: 700; font-size: 14px; margin: 6px 0 0; }
 .exercise-list button { margin-top: 6px; min-height: 44px; font-size: 15px; }
-.exercise-list li.chosen button { background: var(--yesil-acik); color: var(--yesil); }
+.exercise-list li.chosen button { background: var(--yesil-acik); color: var(--yesil-metin); }
 
 /* Yaprak kartı */
 [aria-labelledby=s5] .row { align-items: center; }

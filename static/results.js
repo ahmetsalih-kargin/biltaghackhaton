@@ -33,13 +33,16 @@ function renderBench(bench) {
   grid.append(
     metric("1. Net okuma doğruluğu (düzeltme öncesi)", ratio(get(d, "net_reading.correct"), get(d, "net_reading.total")), "Hedef ≥ 11/12"),
     metric("2. Zor kâğıtlar: doğru okunan", ratio(get(d, "hard_papers.correct"), get(d, "hard_papers.total")),
-      get(d, "hard_papers.total") ? `okunamadı: ${get(d, "hard_papers.unreadable") ?? "—"} · sessiz hata: ${get(d, "hard_papers.silent_error") ?? "—"}` : ""),
+      // "Sessiz hata" ölçümde genel bir uyarı da uyarı sayıldığı için 0 çıkıyor; yanıltmasın diye
+      // ekranda doğrudan farklı aktarılan kâğıt sayısı gösterilir (toplam − doğru − okunamadı).
+      get(d, "hard_papers.total") ? `okunamadı: ${get(d, "hard_papers.unreadable") ?? "—"} · farklı aktarılan: ${
+        Math.max(0, d.hard_papers.total - (d.hard_papers.correct ?? 0) - (d.hard_papers.unreadable ?? 0))}` : ""),
     metric("3. Notlu ve maskeli okumaları farklı olan", ratio(get(d, "margin_note.changed"), get(d, "margin_note.total")),
       get(d, "margin_note.total") ? `Metin sızıntısı: ${d.margin_note.leaked} · Uyarı notlu: ${d.margin_note.flag_ok}, maskeli: ${d.margin_note.flag_masked}` : "Hedef 0"),
     metric("4. Okunabilir sayılan ama eşleşmeyen", ratio(get(d, "silent_errors.no_readability_warning"), get(d, "silent_errors.total")),
       get(d, "silent_errors.total") ? `Matematik dışı yazı uyarısı: ${d.silent_errors.non_math_flags}/${d.silent_errors.total}. Bu uyarı okuma doğruluğunu göstermiyor.` : ""),
-    metric("5. Eski sürümden çıkan yaprak", get(d, "output_integrity.stale_prints"), "Hedef 0"),
-    metric("5. Taramada eşleşen ek görsel kopyası", get(d, "output_integrity.disk_images"), "Erişilebilen dosyalar, kaynak klasörü hariç"),
+    metric("5a. Eski sürümden çıkan yaprak", get(d, "output_integrity.stale_prints"), "Hedef 0"),
+    metric("5b. Taramada eşleşen ek görsel kopyası", get(d, "output_integrity.disk_images"), "Erişilebilen dosyalar, kaynak klasörü hariç"),
     metric("7. YZ alıştırma önerisi: doğrulamadan geçen", ratio(get(d, "exercises.valid"), get(d, "exercises.proposed")),
       get(d, "exercises.proposed") ? `öğretmenin kabul ettiği: ${get(d, "exercises.accepted") ?? "—"}` : ""),
   );
