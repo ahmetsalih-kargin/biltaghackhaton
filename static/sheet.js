@@ -69,9 +69,17 @@ function render() {
   // Öğretmen anahtarı
   const t = data.teacher;
   $("tMeta").textContent = `${data.card} / Sürüm ${data.version} / ${data.session_code} — ${t.teacher_label}`;
-  $("tQuestion").textContent = `Soru: ${t.question_expr}`;
   $("tLines").innerHTML = "";
-  t.approved_lines.forEach((ln) => $("tLines").append(el("li", "", ln)));
+  if (t.items && t.items.length) {
+    // Toplu soru: soru başına satırlar ve kural sonucu (durum sözcükle)
+    const word = { DOGRU: "doğru", BELIRSIZ: "belirsiz" };
+    $("tQuestion").textContent = `Kâğıtta ${t.items.length} soru`;
+    t.items.forEach((it) => $("tLines").append(
+      el("li", "", `${it.lines.join(" ")}  ·  ${word[it.pattern] || it.pattern}`)));
+  } else {
+    $("tQuestion").textContent = `Soru: ${t.question_expr}`;
+    t.approved_lines.forEach((ln) => $("tLines").append(el("li", "", ln)));
+  }
   $("tKey").innerHTML = "";
   t.key.forEach((k) => $("tKey").append(el("li", "", k)));
   $("tFollow").textContent = t.followup;

@@ -209,9 +209,33 @@ function sameAddition(x, y) { // toplama sırası önemsiz: 1/4 + 1/2 ile 1/2 + 
   return key(x) === key(y);
 }
 
+// Toplu soru: kâğıtta birden fazla işlem varsa her biri kendi sorusuna göre teşhis edilir.
+// Durum her zaman sözcükle yazılır (renk tek başına anlam taşımaz).
+function renderItems(s, cfg) {
+  const list = $("itemsList");
+  const items = s && !state.dirty ? (s.items || []) : [];
+  list.hidden = items.length < 2;
+  list.replaceChildren();
+  items.forEach((it, idx) => {
+    const p = it.diagnosis.pattern;
+    const label = p === "DOGRU" ? "Doğru" : p === "BELIRSIZ" ? "Belirsiz"
+      : (cfg && cfg.cards[p] ? `${p} · ${cfg.cards[p].teacher_label}` : p);
+    const li = document.createElement("li");
+    li.className = "item-" + p.toLowerCase();
+    const head = document.createElement("strong");
+    head.textContent = `Soru ${idx + 1} · ${it.question_expr} — ${label}`;
+    const lines = document.createElement("span");
+    lines.className = "item-lines";
+    lines.textContent = it.lines.join("  ");
+    li.append(head, lines);
+    list.append(li);
+  });
+}
+
 function questionMismatch() {
   const s = state.session;
   if (!s || state.dirty) return null;
+  if (s.items && s.items.length > 1) return null; // Toplu soruda her soru kendi işlemine göre değerlendirilir
   const seen = addOperands(currentLines()[0]);
   const selected = addOperands($("question").value);
   if (!seen || !selected || sameAddition(seen, selected)) return null;
@@ -311,6 +335,7 @@ function renderDecision() {
     : (cfg && cfg.cards[pattern] ? `${pattern} · ${cfg.cards[pattern].teacher_label}` : pattern);
   $("engineTag").innerHTML = s && s.diagnosis.engine === "stub" ? '<span class="tag">geçici kural motoru</span>' : "";
   $("patternReason").textContent = s ? (s.diagnosis.reason || "") : "";
+  renderItems(s, cfg);
   renderQuestionHint();
   $("teacherQuestion").textContent = s ? s.teacher_question : "";
 

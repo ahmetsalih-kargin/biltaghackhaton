@@ -77,6 +77,16 @@ code { font-family: ui-monospace, Consolas, monospace; background: var(--mor-aci
 .banner-close { flex: none; min-height: 40px; min-width: 64px; padding: 0 12px; font-size: 14px;
   background: rgba(255, 255, 255, .7); color: inherit; border: 1px solid currentColor; }
 .banner.err { background: var(--hata-zemin); color: var(--hata-metin); }
+/* Toplu soru: soru başına sonuç (adım 3) */
+.items-list { margin: 10px 0 14px; padding: 0; list-style: none; display: grid; gap: 8px; }
+.items-list[hidden] { display: none; }
+.items-list li { padding: 10px 14px; border-radius: 12px; border: 1px solid var(--cizgi); background: #FFFFFF;
+  border-left: 5px solid var(--mor); }
+.items-list li.item-dogru { border-left-color: var(--yesil); }
+.items-list li.item-belirsiz { border-left-color: var(--soluk); }
+.items-list strong { display: block; font-size: 15px; color: var(--murekkep); }
+.items-list .item-lines { display: block; margin-top: 4px; font-size: 14px; color: var(--soluk);
+  font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
 /* Satırdaki işlem seçili soruyla uyuşmuyorsa (adım 3) */
 .question-hint { margin: 10px 0 14px; padding: 12px 14px; border-radius: var(--radius);
   background: var(--uyari-zemin); color: var(--uyari-metin); }

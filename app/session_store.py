@@ -40,6 +40,8 @@ class Session:
     lines: list[str] = field(default_factory=list)
     rejected_line_count: int = 0
     diagnosis: dict = field(default_factory=dict)
+    # Toplu soru: kâğıtta birden fazla işlem varsa soru başına teşhis; tek soruda boş kalır.
+    items: list[dict] = field(default_factory=list)
     rationale_outcome: str | None = None
     approved_version: int | None = None
     selected_card: str | None = None
@@ -138,14 +140,16 @@ def set_lines(code: str, raw_lines: list[str], input_channel: str, version: int 
         s = _get(code)
         if version is not None:
             _require_current(s, version, "Düzenleme")
-        # Teşhis, oturum DEĞİŞMEDEN önce hesaplanır: hata olursa yarım güncelleme kalmaz
-        diagnosis = engine_bridge.diagnose(s.question_expr, accepted)
+        # Teşhis, oturum DEĞİŞMEDEN önce hesaplanır: hata olursa yarım güncelleme kalmaz.
+        # Tek soruda eski yol (seçili soruya göre); birden fazla soruda soru başına teşhis.
+        diagnosis, items = engine_bridge.diagnose_paper(s.question_expr, accepted, cards_data.QUESTIONS)
         s.version += 1
         _versions[s.session_code] = s.version
         s.lines = accepted
         s.rejected_line_count = len(rejected)
         s.input_channel = input_channel
         s.diagnosis = diagnosis
+        s.items = items
         # Her düzenleme eski kararı düşürür (sayaçtan da)
         s.rationale_outcome = None
         s.approved_version = None
@@ -325,6 +329,9 @@ def printable_payload(code: str, version: int) -> dict:
             "teacher": {
                 "question_expr": s.question_expr,
                 "approved_lines": list(s.lines),
+                # Toplu soru: öğretmen anahtarında soru başına sonuç (tek soruda boş)
+                "items": [{"question_expr": i["question_expr"], "lines": list(i["lines"]),
+                           "pattern": i["diagnosis"]["pattern"]} for i in s.items],
                 "teacher_label": card["teacher_label"],
                 "key": key,
                 "exercise_source": (s.chosen_exercise or {}).get("source"),

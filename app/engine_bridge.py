@@ -136,6 +136,80 @@ def correct_sum(a: int, b: int, c: int, d: int) -> Fraction:
     return got
 
 
+# ---------- Toplu soru: bir kâğıtta birden fazla işlem ----------
+_ADDITION = re.compile(r"^\s*(\d{1,3})\s*/\s*(\d{1,3})\s*\+\s*(\d{1,3})\s*/\s*(\d{1,3})\s*$")
+
+
+def _addition(text: str) -> tuple[int, int, int, int] | None:
+    m = _ADDITION.match(text or "")
+    return (int(m[1]), int(m[2]), int(m[3]), int(m[4])) if m else None
+
+
+def _same_addition(x: tuple, y: tuple) -> bool:  # 1/4 + 1/2 ile 1/2 + 1/4 aynı soru
+    return sorted([(x[0], x[1]), (x[2], x[3])]) == sorted([(y[0], y[1]), (y[2], y[3])])
+
+
+def split_problems(lines: list[str], known_questions) -> list[dict]:
+    """Satırları sorulara böler. Emin olunamazsa BÖLMEZ ve boş liste döner (eski tek soru davranışı).
+
+    Bir satır yalnızca (1) bilinen sorulardan biriyle başlıyorsa ve (2) önceki soru bir sonuçla
+    bittiyse yeni soru sayılır. Böylece "1/2 + 1/4 = 2/4 + 1/4" / "= 3/4" gibi ara adımlar bölünmez.
+    """
+    known = [(q, _addition(q)) for q in known_questions]
+    problems: list[dict] = []
+    for line in lines:
+        text = line.strip()
+        continuation = text.startswith("=")
+        segments = [s.strip() for s in text.removeprefix("=").split("=")]
+        ops = None if continuation else _addition(segments[0])
+        match = next((q for q, o in known if ops and o and _same_addition(ops, o)), None)
+        if match and (not problems or problems[-1]["ended"]):
+            problems.append({"question_expr": match, "lines": [line], "ended": False})
+        elif problems:
+            problems[-1]["lines"].append(line)
+        else:
+            return []  # İlk satır bilinen bir soruyla başlamıyor: bölme yok
+        last = segments[-1]
+        problems[-1]["ended"] = bool(last) and "+" not in last
+    if len(problems) < 2:
+        return []
+    return [{"question_expr": p["question_expr"], "lines": p["lines"]} for p in problems]
+
+
+def aggregate(items: list[dict]) -> dict:
+    """Soru başına teşhislerden öğrenci için tek öneri. Eşitlikte karar uydurulmaz: BELIRSIZ."""
+    n = len(items)
+    counts: dict[str, int] = {}
+    for item in items:
+        p = item["diagnosis"]["pattern"]
+        counts[p] = counts.get(p, 0) + 1
+    engine = "fraction_engine" if all(i["diagnosis"].get("engine") == "fraction_engine" for i in items) else "stub"
+    errors = {p: c for p, c in counts.items() if p in ("K1", "K2", "K3")}
+    if errors:
+        best = max(errors.values())
+        top = sorted(p for p, c in errors.items() if c == best)
+        if len(top) == 1:
+            return {"pattern": top[0], "engine": engine, "final_value": None,
+                    "reason": f"{n} sorudan {best} tanesinde {top[0]} örüntüsü olabilir. Soruları tek tek kontrol edin."}
+        return {"pattern": "BELIRSIZ", "engine": engine, "final_value": None,
+                "reason": f"{n} soruda farklı örüntüler eşit sayıda ({', '.join(top)}). Kararı öğretmen verir."}
+    if counts.get("DOGRU") == n:
+        return {"pattern": "DOGRU", "engine": engine, "final_value": None,
+                "reason": f"{n} sorunun hepsinde sonuç doğru toplamaya eşit."}
+    return {"pattern": "BELIRSIZ", "engine": engine, "final_value": None,
+            "reason": f"{n} sorudan bazılarında sonuç belirsiz. Satırları kontrol edin."}
+
+
+def diagnose_paper(question_expr: str, lines: list[str], known_questions) -> tuple[dict, list[dict]]:
+    """Tek soruysa (veya bölme güvenli değilse) eski yol: seçili soruya göre tek teşhis, items boş.
+    Birden fazla soru varsa her soru kendi işlemine göre ayrı teşhis edilir; genel öneri aggregate()."""
+    problems = split_problems(lines, known_questions)
+    if not problems:
+        return diagnose(question_expr, lines), []
+    items = [{**p, "diagnosis": diagnose(p["question_expr"], p["lines"])} for p in problems]
+    return aggregate(items), items
+
+
 def diagnose(question_expr: str, lines: list[str]) -> dict:
     """Rabia'nın fraction_engine.diagnose fonksiyonunu çağırır; yoksa dürüst bir GEÇİCİ sonuç döner.
 

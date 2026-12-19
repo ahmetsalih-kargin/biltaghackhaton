@@ -24,6 +24,7 @@ flowchart LR
 - **Yapay zekâ karar vermez:** Model yalnızca satır okur ve alıştırma önerir. Doğru/yanlış kararını ve cevabı `Fraction` verir, son söz öğretmenindir.
 - **Veri:** Ham görsel diske ve loga yazılmaz; oturumlar bellekte ve anonimdir (kod: harf + 2 rakam).
 - **İnternet yoksa:** Elle giriş, onay kilidi, çalışma yaprağı ve tahta modu çalışmaya devam eder.
+- **Toplu soru (bir kâğıtta birden fazla işlem):** Satırlar sorulara bölünür ve her soru kendi işlemine göre ayrı teşhis edilir; 3. adımda soru başına sonuç görünür. Genel öneri en sık hata örüntüsüdür, eşitlikte BELİRSİZ (karar öğretmende). Bölme kuralı sıkıdır: satır listedeki sorulardan biriyle başlamalı ve önceki soru bir sonuçla bitmiş olmalı; emin olunamazsa bölünmez ve tek soru davranışı sürer. Gerekçe, onay ve yaprak öğrenci başına tektir. *Çok sorulu kâğıtlarda okuma doğruluğu henüz ölçülmedi.*
 - **Soru uyumu:** Kurallar sonucu seçili soruya göre değerlendirir. Öğrencinin ilk satırındaki işlem seçili soruyla uyuşmuyorsa 3. adımda uyarı çıkar; işlem listedeyse "Soruyu … yap" düğmesi okunan satırları koruyarak oturumu doğru soruyla yeniden açar (fotoğraf yeniden çekilmez).
 
 Sahne akışı, kontrol listesi ve yedek plan: [`demo/DEMO.md`](demo/DEMO.md). Örnek yapraklar: [`demo/pdf/`](demo/pdf/). Slayt için mimari şema: [`demo/mimari.svg`](demo/mimari.svg) / `demo/mimari.png`. Yedek demo videosu (çevrimdışı akış): [`demo/video/`](demo/video/).
