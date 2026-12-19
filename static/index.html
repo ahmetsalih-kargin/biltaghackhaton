@@ -101,6 +101,7 @@
           <button id="batchStop" type="button" class="ghost" hidden>Durdur</button>
           <button id="batchClear" type="button" class="ghost" hidden>Sırayı temizle</button>
         </div>
+        <button id="batchReview" type="button" class="batch-review" hidden></button>
         <ol id="batchList" class="batch-list" aria-label="İnceleme sırası"></ol>
       </details>
     </section>
@@ -109,6 +110,12 @@
     <section class="card" aria-labelledby="s2">
       <h2 id="s2"><span class="step">2</span> Satırı kontrol et</h2>
       <p class="lead">Fotoğraftaki işlemle karşılaştırın. Fark varsa satırı düzeltin.</p>
+      <nav id="batchNav" class="batch-nav" aria-label="Toplu tarama sırasında gezinme" hidden>
+        <span id="batchNavText"></span>
+        <button id="batchPrev" type="button" class="ghost">← Önceki</button>
+        <button id="batchNext" type="button">Sıradaki →</button>
+        <button id="batchBack" type="button" class="ghost">Sıraya dön</button>
+      </nav>
       <div class="compare">
         <div class="preview-wrap">
           <figure class="preview">

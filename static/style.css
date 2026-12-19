@@ -165,6 +165,14 @@ button.onay:disabled { background: var(--pasif); color: var(--murekkep); }
 .file-btn.secondary-file { background: var(--mor-acik); color: var(--mor); min-height: 48px; font-size: 16px; margin-top: 8px; }
 .file-btn.secondary-file:hover { background: var(--mor-cizgi); }
 .batch-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.batch-review { width: 100%; margin-top: 8px; }
+.batch-review[hidden] { display: none; }
+.batch-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px;
+  border-radius: 12px; background: var(--mor-acik); }
+.batch-nav[hidden] { display: none; }
+.batch-nav span { flex: 1 1 100%; font-weight: 700; font-size: 14px; color: var(--murekkep); }
+.batch-nav button { min-height: 44px; padding: 8px 14px; font-size: 15px; }
+.batch-nav #batchNext { flex: 1; }
 .batch-list { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; max-height: 420px; overflow-y: auto; }
 .batch-list:empty { display: none; }
 .batch-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 12px;

@@ -4,7 +4,37 @@
 // Sunucuda yeni uç nokta yok; app.js'teki küçültme, üstveri silme, okuma ve oturum işlevleri kullanılır.
 "use strict";
 
-const batch = { items: [], running: false, stop: false };
+const batch = { items: [], running: false, stop: false, current: -1 };
+
+function batchApproved(it) {
+  const s = it.session;
+  return !!s && s.approved_version !== null && s.approved_version === s.version;
+}
+
+// İncelenecek sıradaki kâğıt: oturumu olan ve henüz onaylanmamış ilk kâğıt (after'dan sonra, sonra baştan).
+function batchNextIndex(after = -1) {
+  const n = batch.items.length;
+  for (let k = 1; k <= n; k++) {
+    const i = (after + k + n) % n;
+    if (batch.items[i].session && !batchApproved(batch.items[i])) return i;
+  }
+  return -1;
+}
+
+function renderBatchNav() {
+  const it = batch.items[batch.current];
+  const show = !!it && !!state.session && state.session.session_code === it.code;
+  $("batchNav").hidden = !show;
+  if (!show) return;
+  const withSession = batch.items.filter((x) => x.session).length;
+  const left = batch.items.filter((x) => x.session && !batchApproved(x)).length;
+  $("batchNavText").textContent = `Toplu tarama: ${it.code} · ${batch.current + 1}/${batch.items.length}` +
+    ` · incelenecek ${left}/${withSession}`;
+  $("batchPrev").disabled = batch.current <= 0;
+  const next = batchNextIndex(batch.current);
+  $("batchNext").disabled = next === -1 || next === batch.current;
+  $("batchNext").textContent = next === -1 || next === batch.current ? "Sırada başka kâğıt yok" : `Sıradaki: ${batch.items[next].code} →`;
+}
 const BATCH_MAX = 40;          // T01–T40
 const BATCH_GAP_MS = 5500;     // Sunucudaki dakikada 12 model çağrısı sınırının altında kalır
 
@@ -28,8 +58,10 @@ function renderBatch() {
   const list = $("batchList");
   list.replaceChildren();
   const done = batch.items.filter((it) => it.state !== "waiting" && it.state !== "reading").length;
-  const approved = batch.items.filter((it) => it.session && it.session.approved_version !== null
-    && it.session.approved_version === it.session.version).length;
+  const approved = batch.items.filter(batchApproved).length;
+  const first = batchNextIndex();
+  $("batchReview").hidden = first === -1;
+  if (first !== -1) $("batchReview").textContent = `İncele: ${batch.items[first].code} →`;
   $("batchInfo").textContent = batch.items.length
     ? `${done}/${batch.items.length} sayfa işlendi · ${approved} karar onaylandı` + (batch.running ? " · okuma sürüyor…" : "")
     : "";
@@ -43,7 +75,7 @@ function renderBatch() {
     head.textContent = `${it.code} · ${it.name}`;
     const info = document.createElement("span");
     const s = it.session;
-    const isApproved = s && s.approved_version !== null && s.approved_version === s.version;
+    const isApproved = batchApproved(it);
     info.textContent = [BATCH_STATUS[it.state] || it.state, batchPatternText(s),
       isApproved ? `onaylandı (${s.selected_card === "NONE" ? "yaprak yok" : s.selected_card})` : "",
       it.error || ""].filter(Boolean).join(" · ");
@@ -52,9 +84,9 @@ function renderBatch() {
     if (it.session) {
       const open = document.createElement("button");
       open.type = "button";
-      open.className = "secondary";
-      open.textContent = "Aç";
-      open.setAttribute("aria-label", `${it.code} kâğıdını aç`);
+      open.className = isApproved ? "secondary" : "";      // incelenmemiş kâğıt: dolu (ana eylem)
+      open.textContent = isApproved ? "Tekrar aç" : "İncele";
+      open.setAttribute("aria-label", `${it.code} kâğıdını ${isApproved ? "tekrar aç" : "incele"}`);
       open.addEventListener("click", () => batchOpen(i));
       actions.append(open);
     }
@@ -141,7 +173,9 @@ function batchAdd(fileList) {
 function batchClear() {
   if (batch.running) return;
   batch.items = [];
+  batch.current = -1;
   renderBatch();
+  renderBatchNav();
 }
 
 // Kâğıdı ana akışta aç: satırlar, önizleme ve karar adımları sunucudaki güncel oturumdan gelir.
@@ -166,14 +200,17 @@ async function batchOpen(i) {
   $("readInfo").textContent = it.state === "ok" ? "Toplu taramadan açıldı. Satırları görselle karşılaştırın."
     : `Toplu tarama: ${BATCH_STATUS[it.state] || it.state}.`;
   if (it.state !== "ok") $("manualBox").open = true;
+  batch.current = i;
   renderDecision();
+  renderBatchNav();
   $("s2").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-// app.js her karar çizildiğinde çağırır: onay/düzenleme sıradaki kayda yansısın.
+// app.js her karar çizildiğinde çağırır: onay/düzenleme sıradaki kayda ve gezinme çubuğuna yansısın.
 function batchSync(s) {
   const it = s && batch.items.find((x) => x.code === s.session_code);
   if (it && it.session !== s) { it.session = s; renderBatch(); }
+  renderBatchNav();
 }
 
 $("batchFiles").addEventListener("change", (e) => {
@@ -182,4 +219,16 @@ $("batchFiles").addEventListener("change", (e) => {
   e.target.value = "";
 });
 $("batchClear").addEventListener("click", batchClear);
+$("batchReview").addEventListener("click", () => { const i = batchNextIndex(); if (i !== -1) batchOpen(i); });
+$("batchNext").addEventListener("click", () => {
+  const i = batchNextIndex(batch.current);
+  if (i !== -1) batchOpen(i);
+});
+$("batchPrev").addEventListener("click", () => {
+  for (let i = batch.current - 1; i >= 0; i--) if (batch.items[i].session) { batchOpen(i); return; }
+});
+$("batchBack").addEventListener("click", () => {
+  $("batchBox").open = true;
+  $("batchBox").scrollIntoView({ behavior: "smooth", block: "start" });
+});
 $("batchStop").addEventListener("click", () => { batch.stop = true; $("batchInfo").textContent += " · durduruluyor…"; });
