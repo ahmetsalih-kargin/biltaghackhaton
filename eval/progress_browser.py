@@ -221,6 +221,83 @@ def check_review_queue(browser, url):
     p.context.close()
 
 
+def check_sign_retry(browser, url):
+    """Yalnızca tek işaret farkını kabul et. İkinci çağrı ilk metni bozamaz."""
+    from pathlib import Path
+    from urllib.parse import parse_qs, urlsplit
+    from app import second_opinion
+    p = browser.new_page(viewport={"width": 360, "height": 800})
+    p.set_default_timeout(10000)
+    src = "5/6 + 1/3 = 7/6 - 1/6"
+    fixed = "5/6 + 1/3 = 7/6 = 1/6"
+    calls = []
+    image = Path("static/brand/app-180.png").read_bytes()
+
+    def read(route):
+        args = parse_qs(urlsplit(route.request.url).query)
+        retry = "sign_check" in args
+        calls.append(retry)
+        if retry and not alternate:
+            route.fulfill(status=503, json={})
+            return
+        value = alternate if retry else initial
+        key = second_opinion.remember([value], ["K3_0"], False, "symbol" if retry else None)
+        route.fulfill(json=dict(status="ok", lines=[value], reading_id=key,
+                                request_version=int(args["request_version"][0]), rejected_line_count=0))
+
+    p.route("**/api/read?*", read)
+    for initial, alternate, expected in [
+        (src, fixed, fixed), (src, fixed.replace("7/6", "8/6"), src),
+        (src, "", src), (src, src, src), ("5/6 - 1/6 = 4/6", "", "5/6 - 1/6 = 4/6")
+    ]:
+        calls.clear()
+        p.goto(url)
+        p.fill("#sessionCode", "Z91")
+        p.set_input_files("#photo", dict(name="test.png", mimeType="image/png", buffer=image))
+        p.locator("#saveState").filter(has_text="kaydedildi").wait_for()
+        assert calls == ([False, True] if initial == src else [False])
+        assert p.input_value("#lines input") == expected
+        if expected == fixed:
+            p.click('#panel-s2 [data-go="s3"]')
+            assert p.is_disabled("#quickApprove") and "Son işaret" in p.inner_text("#aiResult")
+            p.check("#verifyScore")
+            assert p.is_enabled("#quickApprove")
+    # Ayrı tam kısım önerisi, öğretmen kontrolünden önce puan vermemeli.
+    p.unroute("**/api/read?*", read)
+
+    def mixed(route):
+        args = parse_qs(urlsplit(route.request.url).query)
+        lines = ["3/4 + 1/2 = 5/4 = 1 1/4"]
+        key = second_opinion.remember(lines, [], False, "whole_added")
+        route.fulfill(json=dict(status="ok", lines=lines, reading_id=key,
+                                request_version=int(args["request_version"][0]), rejected_line_count=0))
+
+    p.route("**/api/read?*", mixed)
+    p.goto(url)
+    p.fill("#sessionCode", "Z92")
+    p.set_input_files("#photo", dict(name="test.png", mimeType="image/png", buffer=image))
+    p.click('#panel-s2 [data-go="s3"]')
+    assert p.is_disabled("#quickApprove") and "tam sayı" in p.inner_text("#aiResult")
+    assert "100/100" not in p.inner_text("#paperScore")
+    p.check("#verifyScore")
+    p.click("#quickApprove")
+    p.locator("#paperScore").filter(has_text="100/100").wait_for()
+    p.unroute("**/api/read?*", mixed)
+    p.route("**/api/read?*", read)
+    initial, alternate = src, fixed
+    calls.clear()
+    p.goto(url)
+    p.click("#batchBox summary")
+    p.set_input_files("#batchFiles", [dict(name="test.png", mimeType="image/png", buffer=image)])
+    p.locator("#batchClear").wait_for()
+    assert calls == [False, True]
+    p.click('[data-panel="sStats"]')
+    p.locator("#batchScores button").first.click()
+    assert p.input_value("#lines input") == fixed
+    p.context.close()
+    print("Sign retry, real minus, changed digits, outage, review and batch OK")
+
+
 if __name__ == "__main__":
     netcheck.internet_ok = lambda: False
     server = uvicorn.Server(uvicorn.Config(main.app,host="127.0.0.1",port=0,log_level="error"))
@@ -235,6 +312,7 @@ if __name__ == "__main__":
             for width in (360,1366):
                 check(browser,url,width)
             check_review_queue(browser,url)
+            check_sign_retry(browser,url)
             browser.close()
     finally:
         server.should_exit = True

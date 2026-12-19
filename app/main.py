@@ -143,6 +143,7 @@ def health(request: Request, probe: bool = False):
 @app.post("/api/read", response_model=ReadResponse)
 async def read_image(
     request: Request,
+    sign_check: bool = False,
     request_version: int = Query(0, ge=0, description="İstemcinin istek sayacı; geç gelen eski yanıtı istemci atar."),
 ):
     content_type = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
@@ -172,7 +173,8 @@ async def read_image(
             return _error(415, "Dosya biçimi görsel türüne uymuyor.")
         if _has_location_metadata(buffer, content_type):
             return _error(400, "Konum bilgisi içerebilen görseli uygulamadan yeniden seçin.")
-        outcome = await run_in_threadpool(vlm_reader.read_lines, bytes(buffer), content_type)
+        reader = vlm_reader.read_lines if sign_check else vlm_reader.read_with_review
+        outcome = await run_in_threadpool(reader, bytes(buffer), content_type)
     finally:
         buffer.clear()  # Görsel referansını bırak
 
@@ -192,7 +194,8 @@ async def read_image(
         resp.rejected_line_count = len(rejected)
         if resp.status == "ok":
             resp.reading_id = second_opinion.remember(
-                accepted, getattr(outcome.result, "suggestions", []), rejected, outcome.verification)
+                accepted, getattr(outcome.result, "suggestions", []), rejected,
+                "symbol" if sign_check else outcome.verification)
         # Modelin kendi bayrağı ayrı tutulur (§7.2 ölçümü için); filtre sonucu rejected_line_count'ta.
         resp.non_math_text_detected = outcome.result.non_math_text_detected
 

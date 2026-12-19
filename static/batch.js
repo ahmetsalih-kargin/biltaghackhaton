@@ -113,14 +113,16 @@ async function batchReadOne(it, question) {
   if (!it.blob) {
     const shrunk = await shrinkToJpeg(it.file);   // tarayıcıda küçültme + üstveri silme (app.js)
     it.blob = shrunk.blob;
-    it.file = null;                               // özgün taramayı bellekte tutma
   }
   const res = await fetchRetry("/api/read?request_version=0", {
     method: "POST", headers: { "Content-Type": "image/jpeg", "X-KK-Client": "1" }, body: it.blob,
   });
   if (res.status === 401) { location.href = "/pin"; throw new Error("PIN gerekli"); }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+  const first = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(first.detail || `HTTP ${res.status}`);
+  const data = batch.stop ? first : await checkFinalSign(first, it.file, 0, null, () => {
+    batch.nextRead += BATCH_GAP_MS;
+  });
   it.filteredLines = data.rejected_line_count || 0;
   const s = await api("POST", "/api/session", { batch: true, session_code: "T01", question_expr: question, photo_status: data.status });
   if (!s.ok) throw new Error(s.data.detail || "oturum açılamadı");
@@ -160,6 +162,8 @@ async function batchRun() {
     } catch (err) {
       it.state = "error";
       it.error = err && err.message ? err.message : "bilinmeyen hata";
+    } finally {
+      if (it.blob) it.file = null;
     }
     renderBatch();
   }

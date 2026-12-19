@@ -150,3 +150,62 @@ def test_misread_full_score(client, monkeypatch, lines, status):
             version=s["version"], card="NONE", quick=quick)).status_code == 400
     assert not s["printable"]
     assert client.get("/api/stats").json()["analysis"]["graded"] == 0
+
+
+@pytest.mark.parametrize("votes", [["K3_0"], ["YANLIS_0"], []])
+def test_sign_recheck_requires_confirmation_even_if_scores_agree(client, monkeypatch, votes):
+    result = VlmResult(lines=["5/6 + 1/3 = 7/6 = 1/6"], suggestions=votes,
+                       readable=True, non_math_text_detected=False)
+    monkeypatch.setattr(vlm_reader, "read_lines", lambda *_: vlm_reader.VlmOutcome("ok", result, "fake", 1))
+    read = client.post("/api/read?sign_check=true", content=bytes.fromhex("ffd8ffd9"),
+                       headers={"Content-Type": "image/jpeg"}).json()
+    s = client.post("/api/session", json=dict(session_code="H01", question_expr="auto")).json()
+    s = client.put(path+"/lines", json=dict(version=s["version"], input_channel="photo",
+                   lines=read["lines"], reading_id=read["reading_id"])).json()
+    assert s["comparison"]["verification"] == "symbol"
+    assert s["diagnosis"]["pattern"] == "K3" and s["score"]["points"] == 0
+    assert approve(client, s).status_code == 400
+    assert client.get("/api/stats").json()["analysis"]["graded"] == 0
+    assert approve(client, s, True).is_success
+
+
+@pytest.mark.parametrize("second,expected", [
+    ("5/6 + 1/3 = 7/6 = 1 1/6", "whole_added"),
+    ("5/6 + 1/3 = 7/6 = 1/6", "whole_match"),
+    ("5/6 + 1/3 = 7/6 = 11/6", "whole_uncertain"),
+    ("5/6 + 1/3 = 7/6 = 1 2/6", "whole_uncertain"),
+    ("5/6 + 1/3 = 7/6 = 1 + 1/6", "whole_uncertain"),
+    ("4/6 + 1/3 = 7/6 = 1 1/6", "whole_uncertain"),
+    ("", "whole_uncertain"),
+    (None, "whole_uncertain"),
+])
+def test_whole_number_review(client, monkeypatch, second, expected):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    first = "5/6 + 1/3 = 7/6 = 1/6"
+    result = VlmResult(lines=[first], suggestions=["K3_0"], readable=True, non_math_text_detected=False)
+    monkeypatch.setattr(vlm_reader, "read_lines", lambda *_: vlm_reader.VlmOutcome("ok", result, "fake", 1))
+    monkeypatch.setattr(vlm_reader, "call_slot", lambda: nullcontext(True))
+
+    def generate(**kwargs):
+        assert kwargs["contents"][1] == vlm_reader.WHOLE_PROMPT
+        if second is None:
+            raise TimeoutError()
+        check = VlmResult(lines=[second], readable=bool(second), non_math_text_detected=False)
+        return SimpleNamespace(text=check.model_dump_json())
+
+    monkeypatch.setattr(vlm_reader, "_get_client", lambda: SimpleNamespace(
+        models=SimpleNamespace(generate_content=generate)))
+    read = client.post("/api/read", content=bytes.fromhex("ffd8ffd9"),
+                       headers={"Content-Type": "image/jpeg"}).json()
+    assert read["lines"] == [second if expected == "whole_added" else first]
+    s = client.post("/api/session", json=dict(session_code="H01", question_expr="auto")).json()
+    s = client.put(path+"/lines", json=dict(version=s["version"], input_channel="photo",
+                   lines=read["lines"], reading_id=read["reading_id"])).json()
+    assert s["comparison"]["verification"] == expected
+    if expected == "whole_added":
+        assert s["score"]["points"] is None and s["score"]["pending_review"]
+    if expected != "whole_match":
+        assert s["comparison"]["rows"] == []
+        assert approve(client, s).status_code == 400
+    assert approve(client, s, True).json()["score"]["points"] == (100 if expected == "whole_added" else 0)

@@ -138,6 +138,8 @@ function renderComparison(s, approved) {
   const labels = {DOGRU:"Doğru",BELIRSIZ:"Belirsiz",YANLIS:"Yanlış"};
   const summary = {
     agree:"İki değerlendirme uyumlu. Fotoğraftaki sayıları yine de kontrol edin.",
+    whole_review:"Tam kısım için fotoğrafı kontrol edin. İki okuma doğrulanamadı.",
+    symbol_review:"Son işaret iki okumada farklı (− veya =). Fotoğrafla karşılaştırın.",
     disagree:"Değerlendirmeler farklı. Onaydan önce fotoğrafı ve işlemi karşılaştırın.",
     edited:"Satırlar değişti. Önceki yapay zekâ puanı kaldırıldı.",
     unavailable:"Okuma kaydı doğrulanamadı. İşlemi kontrol edin.",
@@ -147,6 +149,7 @@ function renderComparison(s, approved) {
   const title = document.createElement("strong");
   const points = n => n == null ? "puan yok" : n+"/100";
   const checks = {
+    whole_added:"İkinci okumada son kesrin solunda bir tam sayı görüldü. Fotoğrafla karşılaştırın.",
     match:"İki okuma aynı. Fotoğraftaki her payı, paydayı ve tam kısmı karşılaştırın.",
     different:"İki okuma farklı. Fotoğrafla karşılaştırıp hatalı satırları düzeltin.",
     uncertain:"İkinci okumada rakamlar net değil. Satırları kontrol edin.",
@@ -154,7 +157,11 @@ function renderComparison(s, approved) {
   };
   title.textContent = pending ? (checks[c.verification] || "Fotoğraftaki rakamları kontrol edin.") : "Poimon AI önerisi · "+points(c.points)+"   /   Matematik motoru · "+points(s.score.points);
   box.append(title);
+  if (c.verification === "symbol" && c.status !== "symbol_review") scoreNote(box,summary.symbol_review);
   if (!pending || c.status !== "agree") scoreNote(box,summary[c.status]);
+  if (!approved && s.score?.patterns?.K3) {
+    scoreNote(box,"Son kesrin solunda ayrı bir tam sayı var mı? Fotoğraftaki tam kısmı ve son işareti kontrol edin.");
+  }
   c.rows.forEach((row,i)=>{
     if (row.agree && row.ai === "DOGRU") return;
     const label = s.items[i]?.label || String(i+1);

@@ -141,3 +141,13 @@ Sunucu dizüstünde çalıştığı için **internet kesildiğinde dizüstündek
 Tarayıcı en uzun kenarı en fazla 2048 piksel olan JPEG hazırlar. 2 MiB sınırı aşılırsa 1536 ve 1024 pikseli dener. Yüksekliği genişliğinin en az iki katı olan fotoğrafları sola döndürür. Dikey şeritlerde bu seçeneği yüklemeden önce **Soru ve fotoğraf ayarları** içinden kapatabilirsiniz.
 
 Motorun tam puan adayı olarak gördüğü fotoğraf aynı modele ilk yanıt gösterilmeden tekrar gönderilir. Bu işlem ek süre ve kota kullanır. İkinci okuma farklı veya belirsizse ya da yapılamazsa arayüz uyarır. İki okuma aynı hatayı yapabilir. Tam puan için öğretmen fotoğraftaki sayıları kontrol eder, gerekirse satırı düzeltir ve onaylar. Fotoğrafta onay öncesi tam puan yerine `score.pending_review` gelir. Sunucu bu durumda hem hızlı hem ayrıntılı onayda `reviewed=true` ister. Elle girişte ikinci okuma yoktur.
+
+### Bitişik eşittir çizgilerini kontrol etme
+
+Tek satırlık bir fotoğraf `a/b + c/d = e/f - g/h` şeklinde okunduğunda, bazı el yazılarında son işaret iki bitişik çizgiden oluşabilir. Tarayıcı özgün önizlemeyi korur ve yüksek kontrastlı bir kopyayı bellekte hazırlayıp bir ek okuma ister. Bu işlem ek süre ve kota kullanır. İkinci okuma yalnızca son eksi yerine eşittir gördüğünde ve tüm sayılar aynı kaldığında yeni metin önerilir. Öğretmen fotoğrafı kontrol etmeden bu öneriyi onaylayamaz. Gerçek bir çıkarma adımı varsa satırı değiştirebilir. İkinci çağrı başarısız olursa veya başka bir rakam değişirse ilk metin korunur.
+
+`python -m eval.progress_browser` yerel Chrome'da temsili verilerle işaret kontrolünü, ağ hatasını, rakam değişimini ve toplu taramayı sınar. Bu test için Playwright ve Chrome gerekir.
+
+### Son kesrin tam kısmı
+
+Tek bir `a/b + c/d = e/f = g/h` zincirinde ortadaki kesir birden büyük, son kesir birden küçük görünüyorsa, Poimon AI aynı görüntüde son kesrin solunu yeniden inceler. Önceki yanıtı görmez. Yalnızca ayrı bir tam sayı eklenmiş ve geri kalan ifadeler aynı kalmışsa ikinci metin önerilir. Tam sayı hesaplanarak eklenmez. İki okuma uyuşmadığında veya ikinci okuma tamamlanamadığında öğretmen kontrolü gerekir. Bu kontrol de ek model kotası kullanır.

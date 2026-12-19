@@ -35,6 +35,8 @@ def compare(key, lines, diagnosis, items):
         return {"status": "unavailable", "points": None, "rows": []}
     votes, rejected, verification = record[2:]
     decisions = [it["diagnosis"] for it in items] or [diagnosis]
+    if verification in ("whole_added", "whole_uncertain"):
+        return {"status": "whole_review", "points": None, "rows": [], "verification": verification}
     if rejected or len(votes) != len(decisions):
         return {"status": "unaligned", "points": None, "rows": [], "verification": verification}
     rows = []
@@ -44,5 +46,8 @@ def compare(key, lines, diagnosis, items):
                      "engine": decision["pattern"], "agree": pattern == decision["pattern"]})
     n = sum(row["points"] is not None for row in rows)
     total = sum(row["points"] or 0 for row in rows)
-    return {"status": "agree" if all(row["agree"] for row in rows) else "disagree",
+    status = "agree" if all(row["agree"] for row in rows) else "disagree"
+    if verification == "symbol":
+        status = "symbol_review"
+    return {"status": status,
             "points": (2*total+n)//(2*n) if n else None, "rows": rows, "verification": verification}

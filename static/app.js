@@ -626,7 +626,30 @@ async function decodeImage(file) {
   }
 }
 
-async function shrinkToJpeg(file) {
+// Sadece tek bir toplama zincirinin sonundaki olası eksi/eşittir karışıklığını incele.
+async function checkFinalSign(data, file, version, signal, onRetry) {
+  if (!file || data.status !== "ok" || data.rejected_line_count || data.lines?.length !== 1) return data;
+  const compact = line => line.replace(/ *([+=/-]) */g, "$1");
+  const original = compact(data.lines[0]);
+  if (!/^\d+\/\d+\+\d+\/\d+=\d+\/\d+-\d+\/\d+$/.test(original)) return data;
+  try {
+    const detail = await shrinkToJpeg(file, true);
+    if (signal?.aborted) return data;
+    onRetry?.();
+    const res = await fetchRetry("/api/read?request_version="+version+"&sign_check=true", {
+      method:"POST", headers:{"Content-Type":"image/jpeg","X-KK-Client":"1"}, body:detail.blob, signal
+    }, 0);
+    if (!res.ok) return data;
+    const next = await res.json();
+    if (next.request_version === version && next.status === "ok" && !next.rejected_line_count &&
+        next.lines?.length === 1 && compact(next.lines[0]) === original.replace("-", "=")) {
+      return next;
+    }
+  } catch { /* İkinci okuma başarısızsa ilk satırı koru. */ }
+  return data;
+}
+
+async function shrinkToJpeg(file, detail = false) {
   if (file.size > 25 * 1024 * 1024) throw new Error("Görsel çok büyük");
   const src = await decodeImage(file);
   try {
@@ -645,6 +668,16 @@ async function shrinkToJpeg(file) {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       if (rotate) { ctx.translate(0, width); ctx.rotate(-Math.PI/2); }
       ctx.drawImage(src, 0, 0, width, height);
+      if (detail) {
+        // Yalnızca ikinci okuma için koyu kalem izlerinin arasındaki ton farkını aç.
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const d = pixels.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const gray = (d[i] + d[i+1] + d[i+2]) / 3;
+          d[i] = d[i+1] = d[i+2] = (gray - 95) * 6;
+        }
+        ctx.putImageData(pixels, 0, 0);
+      }
       const encoded = await new Promise(res => canvas.toBlob(res, "image/jpeg", JPEG_QUALITY));
       if (!encoded) throw new Error("JPEG üretilemedi");
       if (encoded.size > 2 * 1024 * 1024) continue;
@@ -749,9 +782,11 @@ async function readPhoto(file) {
     $("manualBox").open = true;
     return;
   }
-  $("poimonAI").disabled = $("photo").disabled = false;
-
   // Geç gelen eski yanıt: öğretmen bu arada düzenleme yaptıysa ekrandaki veriyi EZME.
+  if (!stale() && data.request_version === version) {
+    data = await checkFinalSign(data, file, version, state.photoRequest?.signal);
+  }
+  $("poimonAI").disabled = $("photo").disabled = false;
   if (stale()) return;
   state.photoRequest = null;
   if (data.request_version !== version) {
@@ -782,6 +817,9 @@ async function readPhoto(file) {
   timingOnRead();
   if (data.status === "ok" && data.lines?.length) {
     await saveLines(data.reading_id);
+    if (!stale() && state.session?.comparison?.verification === "symbol") {
+      $("readInfo").textContent = "Son işaret ilk okumada −, ikinci okumada = göründü. Fotoğrafla karşılaştırın.";
+    }
     if (!stale() && !$("panel-s1").hidden) showPanel("s2");
   }
   else renderDecision();
