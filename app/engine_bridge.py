@@ -149,24 +149,45 @@ def _same_addition(x: tuple, y: tuple) -> bool:  # 1/4 + 1/2 ile 1/2 + 1/4 aynı
     return sorted([(x[0], x[1]), (x[2], x[3])]) == sorted([(y[0], y[1]), (y[2], y[3])])
 
 
+# Defterde soru numarası: "1)", "2.", "3:", "(4)", "a)" … Gemini numarayı satıra yazar; kural motoru
+# "1) 3/4 + 1/2 = 4/6" satırını işlem olarak tanımaz (19 Aralık örnek kâğıt testi: 8/8 BELIRSIZ).
+_NUMBERING = re.compile(r"^\s*(?:\(\s*\d{1,2}\s*\)|\d{1,2}\s*[).:-]|[a-hA-H]\s*[).])\s*")
+
+
+def strip_numbering(line: str) -> tuple[str, bool]:
+    """Satır başındaki soru numarasını kaldırır. ("1 1/4" gibi tam sayılı kesre dokunmaz.)"""
+    m = _NUMBERING.match(line or "")
+    if m and m.end() < len(line):
+        return line[m.end():].strip(), True
+    return (line or "").strip(), False
+
+
+def _expr(ops: tuple) -> str:
+    return f"{ops[0]}/{ops[1]} + {ops[2]}/{ops[3]}"
+
+
 def split_problems(lines: list[str], known_questions) -> list[dict]:
     """Satırları sorulara böler. Emin olunamazsa BÖLMEZ ve boş liste döner (eski tek soru davranışı).
 
-    Bir satır yalnızca (1) bilinen sorulardan biriyle başlıyorsa ve (2) önceki soru bir sonuçla
-    bittiyse yeni soru sayılır. Böylece "1/2 + 1/4 = 2/4 + 1/4" / "= 3/4" gibi ara adımlar bölünmez.
+    - Numaralı satır ("2) …") her zaman yeni soru başlatır; sorusu satırın kendi iki kesirli toplamasıdır
+      (yoksa question_expr=None: desteklenmeyen tip, uydurma teşhis yapılmaz).
+    - Numarasız satır yalnızca (1) bilinen sorulardan biriyle başlıyorsa ve (2) önceki soru bir sonuçla
+      bittiyse yeni soru sayılır. Böylece "1/2 + 1/4 = 2/4 + 1/4" / "= 3/4" gibi ara adımlar bölünmez.
     """
     known = [(q, _addition(q)) for q in known_questions]
     problems: list[dict] = []
     for line in lines:
-        text = line.strip()
+        text, numbered = strip_numbering(line)
         continuation = text.startswith("=")
         segments = [s.strip() for s in text.removeprefix("=").split("=")]
         ops = None if continuation else _addition(segments[0])
         match = next((q for q, o in known if ops and o and _same_addition(ops, o)), None)
-        if match and (not problems or problems[-1]["ended"]):
-            problems.append({"question_expr": match, "lines": [line], "ended": False})
+        if numbered and not continuation:
+            problems.append({"question_expr": match or (_expr(ops) if ops else None), "lines": [text], "ended": False})
+        elif match and (not problems or problems[-1]["ended"]):
+            problems.append({"question_expr": match, "lines": [text], "ended": False})
         elif problems:
-            problems[-1]["lines"].append(line)
+            problems[-1]["lines"].append(text)
         else:
             return []  # İlk satır bilinen bir soruyla başlamıyor: bölme yok
         last = segments[-1]
@@ -174,6 +195,22 @@ def split_problems(lines: list[str], known_questions) -> list[dict]:
     if len(problems) < 2:
         return []
     return [{"question_expr": p["question_expr"], "lines": p["lines"]} for p in problems]
+
+
+def tidy_for_diagnosis(lines: list[str]) -> list[str]:
+    """Teşhis öncesi düzen (ekrandaki satırlar değişmez): soru numarası atılır; devamı olan satırın
+    sonundaki '=' kaldırılır ("1/2 + 1/4 =" / "= 2/4 + 1/4 = 3/4" boş ara adım sayılmasın).
+    Son satırdaki '=' kalır: "3/10 + 4/10 =" gerçekten cevapsızdır."""
+    out = [strip_numbering(line)[0] for line in lines]
+    return [line.rstrip().removesuffix("=").rstrip() if i < len(out) - 1 and line.rstrip().endswith("=") else line
+            for i, line in enumerate(out)]
+
+
+def _diagnose_item(question_expr: str | None, lines: list[str]) -> dict:
+    if question_expr is None:
+        return {"pattern": "BELIRSIZ", "final_value": None, "engine": "fraction_engine",
+                "reason": "Bu soru tipi desteklenmiyor (yalnızca iki kesirli toplama). Öğretmen değerlendirir."}
+    return diagnose(question_expr, tidy_for_diagnosis(lines))
 
 
 def aggregate(items: list[dict]) -> dict:
@@ -205,8 +242,10 @@ def diagnose_paper(question_expr: str, lines: list[str], known_questions) -> tup
     Birden fazla soru varsa her soru kendi işlemine göre ayrı teşhis edilir; genel öneri aggregate()."""
     problems = split_problems(lines, known_questions)
     if not problems:
-        return diagnose(question_expr, lines), []
-    items = [{**p, "diagnosis": diagnose(p["question_expr"], p["lines"])} for p in problems]
+        # Tek soru: numara ve sarkan '=' yalnızca teşhis için temizlenir (ekranda satır olduğu gibi kalır)
+        return diagnose(question_expr, tidy_for_diagnosis(lines)), []
+    items = [{**p, "question_expr": p["question_expr"] or "desteklenmeyen tip",
+              "diagnosis": _diagnose_item(p["question_expr"], p["lines"])} for p in problems]
     return aggregate(items), items
 
 

@@ -23,14 +23,25 @@ def paper(question, lines):
     ("5/6 + 1/3", ["5/6 + 1/3", "= 5/6 + 2/6", "= 7/6"]),
     ("1/2 + 1/4", ["1/2 + 1/4 = 2/4 + 1/4", "= 3/4"]),
     ("3/4 + 1/2", ["3/4 + 1/2 = 3/4 + 2/4", "3/4 + 2/4 = 5/4"]),   # ara adım toplama ile yeni satırda
-    ("1/2 + 1/4", ["1/2 + 1/4 =", "2/4 + 1/4 = 3/4"]),             # ilk satır sonuçsuz bitiyor
     ("3/4 + 1/2", ["2/5 + 1/5 = 3/5", "1/2 + 1/4 = 2/4"]),         # ilk satır bilinen soru değil
-    ("3/4 + 1/2", ["3/4 + 1/2 =", "1/2 + 1/4 = 2/4"]),             # önceki soru bitmedi: bölme yok
 ])
 def test_single_or_unsure_is_not_split(question, lines):
     diagnosis, items = paper(question, lines)
     assert items == []
     assert diagnosis == eb.diagnose(question, lines)  # eski tek soru yolu birebir
+
+
+@pytest.mark.parametrize("question,lines,want", [
+    ("1/2 + 1/4", ["1/2 + 1/4 =", "2/4 + 1/4 = 3/4"], "DOGRU"),     # sarkan '=' boş ara adım sayılmaz
+    ("1/2 + 1/4", ["1/2 + 1/4 =", "= 2/4 + 1/4 = 3/4"], "DOGRU"),
+    ("3/4 + 1/2", ["3/4 + 1/2 =", "1/2 + 1/4 = 2/4"], None),        # önceki soru bitmedi: bölme yok
+    ("3/4 + 1/2", ["3/4 + 1/2 ="], "BELIRSIZ"),                      # cevapsız soru belirsiz kalır
+])
+def test_dangling_equals_not_split(question, lines, want):
+    diagnosis, items = paper(question, lines)
+    assert items == []
+    if want:
+        assert diagnosis["pattern"] == want
 
 
 def test_two_problems_each_diagnosed_on_its_own():
@@ -51,6 +62,48 @@ def test_reversed_order_and_multiline_chains():
     assert [i["diagnosis"]["pattern"] for i in items] == ["K1", "K3", "DOGRU"]
     assert items[1]["lines"] == ["5/6 + 1/3", "= 5/6 + 2/6", "= 7/6 = 1/6"]
     assert diagnosis["pattern"] == "BELIRSIZ"  # K1 ve K3 eşit: karar uydurulmaz
+
+
+# ---------- Soru numaraları (19 Aralık örnek kâğıt testi: numaralı satırlar 8/8 BELIRSIZ çıkıyordu) ----------
+
+@pytest.mark.parametrize("raw,clean,numbered", [
+    ("1) 3/4 + 1/2 = 4/6", "3/4 + 1/2 = 4/6", True),
+    ("2. 1/2 + 1/4 = 2/4", "1/2 + 1/4 = 2/4", True),
+    ("(3) 1/3 + 1/6 = 2/9", "1/3 + 1/6 = 2/9", True),
+    ("a) 5/6 + 1/3 = 6/9", "5/6 + 1/3 = 6/9", True),
+    ("1 1/4 + 1/2 = 1 3/4", "1 1/4 + 1/2 = 1 3/4", False),  # tam sayılı kesir numara değildir
+    ("3/4 + 1/2 = 4/6", "3/4 + 1/2 = 4/6", False),
+    ("= 5/4", "= 5/4", False),
+])
+def test_strip_numbering(raw, clean, numbered):
+    assert eb.strip_numbering(raw) == (clean, numbered)
+
+
+def test_numbered_single_problem_diagnosed():
+    d, items = paper("3/4 + 1/2", ["1) 3/4 + 1/2 = 4/6"])
+    assert items == [] and d["pattern"] == "K1"
+
+
+def test_numbered_problems_outside_known_list_are_split():
+    lines = ["1) 1/4 + 2/4 = 3/4", "2) 1/5 + 3/5 = 4/10", "3) 1/6 + 2/6 + 2/6 = 5/6", "4) 1/2 + 1/3 = 2/5",
+             "5) 3/10 + 4/10 ="]
+    d, items = paper("3/4 + 1/2", lines)
+    assert [i["diagnosis"]["pattern"] for i in items] == ["DOGRU", "K1", "BELIRSIZ", "BELIRSIZ", "BELIRSIZ"]
+    assert items[2]["question_expr"] == "desteklenmeyen tip" and "desteklenmiyor" in items[2]["diagnosis"]["reason"]
+    assert items[1]["lines"] == ["1/5 + 3/5 = 4/10"]  # numara temizlenmiş
+    assert d["pattern"] == "K1"
+
+
+def test_numbered_line_with_continuation():
+    d, items = paper("3/4 + 1/2", ["1) 1/2 + 1/4 =", "= 2/4 + 1/4 = 3/4", "2) 1/3 + 1/6 = 2/9"])
+    assert [i["diagnosis"]["pattern"] for i in items] == ["DOGRU", "K1"]
+    assert items[0]["lines"] == ["1/2 + 1/4 =", "= 2/4 + 1/4 = 3/4"]
+
+
+def test_correct_answers_never_flagged_as_errors():
+    lines = ["1) 2/9 + 5/9 = 7/9", "2) 6/11 + 3/11 = 9/11", "3) 3/4 + 1/8 = 6/8 + 1/8 = 7/8", "4) 4/15 + 6/15 = 10/15"]
+    d, items = paper("3/4 + 1/2", lines)
+    assert all(i["diagnosis"]["pattern"] == "DOGRU" for i in items) and d["pattern"] == "DOGRU"
 
 
 # ---------- Genel öneri ----------

@@ -199,8 +199,11 @@ async function persistLines(seq) {
 // Bu yüzden uyumsuzluk açıkça gösterilir; listede karşılığı varsa tek tıkla düzeltilir.
 const ADD_RE = /^\s*(\d{1,3})\s*\/\s*(\d{1,3})\s*\+\s*(\d{1,3})\s*\/\s*(\d{1,3})\s*$/;
 
+// Defterdeki soru numarası ("1)", "2.", "a)") işlemin parçası değildir (sunucudaki strip_numbering ile aynı)
+const NUMBERING_RE = /^\s*(?:\(\s*\d{1,2}\s*\)|\d{1,2}\s*[).:-]|[a-hA-H]\s*[).])\s*/;
+
 function addOperands(text) {
-  const m = ADD_RE.exec(String(text || "").split("=")[0]);
+  const m = ADD_RE.exec(String(text || "").replace(NUMBERING_RE, "").split("=")[0]);
   return m ? [[+m[1], +m[2]], [+m[3], +m[4]]] : null;
 }
 
