@@ -1,0 +1,122 @@
+{
+  "start": "2026-12-19T18:45:20+03:00",
+  "end": "2026-12-19T18:45:52+03:00",
+  "revision": "38bec1e3d6baabfbd6b1b8799e2626f7d58f4d35",
+  "browser": true,
+  "counts": {
+    "uploads": 30,
+    "sessions": 30
+  },
+  "snapshots": {
+    "before": {
+      "project": {
+        "files": 108,
+        "skipped": 0,
+        "JPEG": 0,
+        "PNG": 6,
+        "HEIF": 0,
+        "other_ftyp": 0,
+        "matches": 0,
+        "changed_media": 0,
+        "changed_matches": 0
+      },
+      "temp": {
+        "files": 16005,
+        "skipped": 24,
+        "JPEG": 392,
+        "PNG": 142,
+        "HEIF": 0,
+        "other_ftyp": 0,
+        "matches": 0,
+        "changed_media": 0,
+        "changed_matches": 0
+      }
+    },
+    "during": {
+      "project": {
+        "files": 108,
+        "skipped": 0,
+        "JPEG": 0,
+        "PNG": 6,
+        "HEIF": 0,
+        "other_ftyp": 0,
+        "matches": 0,
+        "changed_media": 0,
+        "changed_matches": 0
+      },
+      "temp": {
+        "files": 16005,
+        "skipped": 25,
+        "JPEG": 392,
+        "PNG": 142,
+        "HEIF": 0,
+        "other_ftyp": 0,
+        "matches": 0,
+        "changed_media": 0,
+        "changed_matches": 0
+      }
+    },
+    "processed": {
+      "project": {
+        "files": 108,
+        "skipped": 0,
+        "JPEG": 0,
+        "PNG": 6,
+        "HEIF": 0,
+        "other_ftyp": 0,
+        "matches": 0,
+        "changed_media": 0,
+        "changed_matches": 0
+      },
+      "temp": {
+        "files": 16005,
+        "skipped": 26,
+        "JPEG": 392,
+        "PNG": 142,
+        "HEIF": 0,
+        "other_ftyp": 0,
+        "matches": 0,
+        "changed_media": 0,
+        "changed_matches": 0
+      }
+    },
+    "stopped": {
+      "project": {
+        "files": 108,
+        "skipped": 0,
+        "JPEG": 0,
+        "PNG": 6,
+        "HEIF": 0,
+        "other_ftyp": 0,
+        "matches": 0,
+        "changed_media": 0,
+        "changed_matches": 0
+      },
+      "temp": {
+        "files": 16005,
+        "skipped": 26,
+        "JPEG": 392,
+        "PNG": 142,
+        "HEIF": 0,
+        "other_ftyp": 0,
+        "matches": 0,
+        "changed_media": 0,
+        "changed_matches": 0
+      }
+    }
+  },
+  "logs": {
+    "filename": 0,
+    "content": 0,
+    "encoded_image": 0,
+    "secret": 0,
+    "unexpected_fields": 0,
+    "error_level": 0,
+    "kagitkopru.access": 1,
+    "uvicorn.error": 8,
+    "kagitkopru": 60,
+    "uvicorn.access": 90
+  },
+  "write_opens": 0,
+  "reference_hashes": 68
+}

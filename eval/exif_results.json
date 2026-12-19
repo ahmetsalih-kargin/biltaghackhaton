@@ -1,0 +1,722 @@
+{
+  "commit": "38bec1e3d6baabfbd6b1b8799e2626f7d58f4d35",
+  "utc": "2026-12-19T16:44:21.300637+00:00",
+  "files": 68,
+  "unique": 38,
+  "counts": {
+    "exif": 0,
+    "gps": 0,
+    "model": 0,
+    "date": 0,
+    "marker": 0
+  },
+  "uploads": [
+    {
+      "case": "tagged-jpeg",
+      "status": 200,
+      "bytes": 100794,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "tagged-png",
+      "status": 200,
+      "bytes": 3051,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P01",
+      "status": 200,
+      "bytes": 100794,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P02",
+      "status": 200,
+      "bytes": 69816,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P03",
+      "status": 200,
+      "bytes": 31149,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P04",
+      "status": 200,
+      "bytes": 39114,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P05",
+      "status": 200,
+      "bytes": 38247,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P06",
+      "status": 200,
+      "bytes": 43373,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P07",
+      "status": 200,
+      "bytes": 35974,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P08",
+      "status": 200,
+      "bytes": 40090,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P09",
+      "status": 200,
+      "bytes": 34291,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P10",
+      "status": 200,
+      "bytes": 36358,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P11",
+      "status": 200,
+      "bytes": 30962,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P12",
+      "status": 200,
+      "bytes": 35974,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P13",
+      "status": 200,
+      "bytes": 35675,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P14",
+      "status": 200,
+      "bytes": 28019,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P15",
+      "status": 200,
+      "bytes": 32672,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P16",
+      "status": 200,
+      "bytes": 37619,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P17",
+      "status": 200,
+      "bytes": 55015,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P18",
+      "status": 200,
+      "bytes": 48733,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P19",
+      "status": 200,
+      "bytes": 34915,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P20",
+      "status": 200,
+      "bytes": 35087,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P21",
+      "status": 200,
+      "bytes": 38183,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P22",
+      "status": 200,
+      "bytes": 32362,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P23b",
+      "status": 200,
+      "bytes": 36410,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P24b",
+      "status": 200,
+      "bytes": 38275,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P25b",
+      "status": 200,
+      "bytes": 40622,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P26b",
+      "status": 200,
+      "bytes": 37055,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P27b",
+      "status": 200,
+      "bytes": 34550,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P28b",
+      "status": 200,
+      "bytes": 33647,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P29b",
+      "status": 200,
+      "bytes": 25137,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "P30b",
+      "status": 200,
+      "bytes": 26518,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true
+    },
+    {
+      "case": "phone-heic-via-jpeg",
+      "status": 200,
+      "bytes": 77473,
+      "server": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "sdk": {
+        "exif": false,
+        "gps": false,
+        "model": false,
+        "date": false,
+        "marker": false
+      },
+      "identical": true,
+      "source": {
+        "exif": true,
+        "gps": true,
+        "model": true,
+        "date": true,
+        "marker": false
+      }
+    }
+  ],
+  "direct": [
+    {
+      "format": "jpeg",
+      "status": 400,
+      "sdk_calls": 0
+    },
+    {
+      "format": "png",
+      "status": 400,
+      "sdk_calls": 0
+    }
+  ],
+  "positive_control": {
+    "exif": true,
+    "gps": true,
+    "model": true,
+    "date": true,
+    "marker": true
+  },
+  "phone_files": 1,
+  "heic": {
+    "exif_preserved": true,
+    "source": {
+      "exif": true,
+      "gps": true,
+      "model": true,
+      "date": true,
+      "marker": false
+    },
+    "native": "decode_error",
+    "server_calls": 0,
+    "sdk_calls": 0
+  },
+  "chrome": "159.0.8154.110",
+  "phone_check": "passed",
+  "verified_before_after": {
+    "manifest_sha256": 31,
+    "results_sha256": 9
+  },
+  "external_gemini_calls": 0
+}

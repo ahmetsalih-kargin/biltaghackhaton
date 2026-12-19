@@ -1,0 +1,74 @@
+R13 | EXIF ve GPS denetimi
+Rabia Şenoğlu · 19 Aralık 2026 · Poimon 38bec1e · rabia/r13
+
+R13 tamamlandı · 19 Aralık 2026, 19.44 TSİ
+
+Sonuç
+Chrome üzerinden yapılan 33 yüklemenin tamamında hem sunucu girişinde
+hem de Gemini istemcisi için oluşturulan JPEG'de EXIF ve GPS bulunmadı.
+Doğrudan gönderilen iki etiketli dosyayı sunucu reddetti. Uygulama
+kodunda değişiklik gerekmedi.
+
+Orijinal telefon fotoğrafı
+HEIC dosyasında GPS, cihaz modeli ve çekim tarihi vardı. Chrome bu dosyayı
+doğrudan açamadı. Arayüz biçim uyarısı verdi. Sunucuya ve model istemcisine
+hiçbir istek gitmedi. Bu deneme 33 başarılı yüklemeye dahil edilmedi.
+
+Denetim betiği aynı fotoğrafı bellekte JPEG'e dönüştürdü. Orijinal EXIF
+bloğunun birebir korunduğunu doğruladı. Bu dönüşüm uygulamanın bir özelliği
+değildir. Arayüzden seçilen JPEG, HTTP 200 ile yüklendi. Sunucu girişindeki
+77.473 bayt ile SDK'ya verilen baytlar aynıydı. İkisinde de EXIF, GPS,
+cihaz modeli veya çekim tarihi bulunmadı. Orijinal dosya değişmedi.
+Rapora konum, cihaz veya çekim tarihi değerleri yazılmadı.
+
+Ölçüm                                           Sonuç
+Yerel JPEG taraması                             68 dosya, 38 benzersiz
+EXIF / GPS / cihaz modeli / çekim tarihi          0 / 0 / 0 / 0 dosya
+30 kâğıt, 2 kurmaca örnek ve 1 telefon JPEG'i    33/33 HTTP 200
+Sunucuda EXIF veya GPS bulunan yükleme            0/33
+Gemini SDK görselinde EXIF veya GPS               0/33
+Sunucu ve SDK görseli bayt bayt aynı             33/33
+Doğrudan etiketli JPEG ve PNG                    2/2 HTTP 400
+Reddedilen isteklerde model istemcisi çağrısı     0
+Gerçek Gemini isteği                             0
+Proje testleri                                   167 geçti, 3'ü yeni
+
+Nasıl sınandı?
+1. eval/images altındaki JPEG'ler tarandı. Aynı içeriğin kopyaları
+   SHA-256 ile sayıldı. Eldeki dosyalarda EXIF bulunmadığı için bunlar
+   tek başına tarayıcının üstveriyi sildiğini gösteremez.
+2. P01'in bir kopyasına JPEG APP1, uygulama ikonunun bir kopyasına PNG
+   eXIf bloğu bellekte eklendi. Aynı kurmaca veride GPS enlem ve boylamı,
+   cihaz markası, modeli ve çekim tarihi vardı. JPEG'de bu alanların
+   varlığı piexif ile doğrulandı. Kaynak dosyalara yazılmadı.
+3. Chrome 159.0.8154.110, uygulamadaki fotoğraf seçiciyi kullandı.
+   static/app.js içindeki shrinkToJpeg görseli canvas ile yeniden kodladı.
+   /api/read gövdesi ve app/vlm_reader.py tarafından oluşturulan SDK
+   Part.inline_data.data ayrı ayrı incelendi. EXIF imzası, GPS alanları,
+   model, DateTimeOriginal ve kurmaca metinler iki aşamada da yoktu.
+4. Aynı etiketli dosyalar tarayıcı işlemi olmadan yerel API'ye gönderildi.
+   Bu durumda üstveri sunucuya ulaştı. app/main.py her iki isteği de
+   görsel okuyucuya iletmeden reddetti. Temiz PNG kontrolü okuyucuya ulaştı.
+5. R10 manifestindeki 31 ve R11 listesindeki 9 dosyanın SHA-256 değerleri
+   denetim öncesi ve sonrasında kayıtlarla eşleşti.
+
+Kapsam
+Model çağrısını yerel bir test istemcisi karşıladı. Test, SDK'ya verilen
+görsele kadar uzanır. Google altyapısı, diğer tarayıcılar, XMP,
+IPTC ve fotoğrafta gözle okunabilen bilgiler bu ölçümün dışındadır.
+
+Tekrar çalıştırma
+Proje kökünde sanal ortamı kullanın. Tarayıcı denetimi için ek olarak
+piexif 1.1.3, Playwright 1.66.1 ve Chrome gerekir. Bu çalışmada ilk iki
+paket proje dışında, sırasıyla ../work/exif_lib ve ../work/browser
+dizinleri üzerinden PYTHONPATH'e eklendi. R10 ve R11 yerel verileri gerekir.
+Telefon kontrolü için R13_HEIC ortam değişkenine orijinal dosyanın yolunu
+atayın. Pillow 13.0.0 ve pillow-heif 1.9.0 için ../work/heif_lib dizinini
+PYTHONPATH'e ekleyin. JSON içinde heic ve phone-heic-via-jpeg kayıtları
+doğrudan açma denemesi ile EXIF korumalı yüklemeyi ayrı gösterir.
+
+python -B -m eval.exif_audit
+python -B -m pytest -q -p no:cacheprovider
+
+Yükleme bazında ölçümler eval/exif_results.json dosyasındadır.
+Bağımsız sunucu testleri tests/test_exif_gps.py içinde yer alır.

@@ -1,0 +1,54 @@
+﻿POIMON  |  R12  •  ADLİ ARTEFAKT VE DİSK DENETİMİ
+Rabia Şenoğlu · 19 Aralık 2026 · Uygulama sürümü 38bec1e
+Ölçüm aralığı 2026-12-19T18:45:20+03:00 — 2026-12-19T18:45:52+03:00
+
+SONUÇ
+30 fotoğraf yüklendi ve 30 oturumda satırlar kaydedildi. Taranan alanlarda
+test girdileriyle aynı SHA-256 değerine sahip ek dosya bulunmadı. Uygulama
+ve Uvicorn günlüklerinde deneme adı, fotoğraf adı veya işlem metni görülmedi.
+
+DİSK ÖLÇÜMLERİ
+Aşama                   Proje      Temp   Proje res.  Temp res.   Atlanan  Eşleşme
+Başlangıç                 108     16005          6        534        24        0
+P15 yüklenirken           108     16005          6        534        25        0
+30 yükleme sonrası        108     16005          6        534        26        0
+Sunucu kapalı             108     16005          6        534        26        0
+
+Proje ve Temp sütunları erişilen dosya sayılarını, res. sütunları JPEG ve
+PNG imzalarının toplamını gösterir. Projedeki 6 PNG, Git'te izlenen Poimon
+uygulama ve tarayıcı simgeleridir. Temp içindeki 392 JPEG ve 142 PNG
+başlangıçta da vardı. Yeni veya değişen medya imzası saptanmadı.
+Atlananlar, erişilemeyen ya da bağlantı/çevrimdışı niteliği olan girdilerdir.
+
+GÜNLÜK VE YAZMA KONTROLÜ
+• 90 HTTP erişim kaydı ve 60 uygulama kaydı beklenen alan biçimine uydu.
+• 8 Uvicorn yaşam döngüsü kaydı ve 1 erişim modülü kaydı da tarandı.
+• Hata düzeyinde kayıt, dosya adı/yolu, deneme metni, kodlanmış görsel
+  ve PIN/API anahtarı işareti bulunmadı. Ham günlükler dosyaya yazılmadı.
+• P01'e eklenen kurmaca kişi ve dosya adı satırı reddedildi.
+• Yüklemeler sırasında Python open denetiminde 0 yazma amaçlı açılış görüldü.
+
+YÖNTEM
+R10'daki 30 özgün dosya ve referans CSV doğrulandı. Chrome Canvas ile
+hazırlanan 30 yüklemenin özeti R11'deki karşılığıyla eşleşti. Ayrı bir
+yerel Uvicorn sürecinde HTTP okuma, oturum ve satır kayıt yolları kullanıldı.
+Gemini çağrısı yerine önceden alınmış R11 yanıtları bellekte oynatıldı.
+P15 isteği model sınırında bekletilerek etkin yükleme sırasında tarama yapıldı.
+
+Dosya uzantısından bağımsız olarak JPEG, PNG ve ftyp/HEIF imzaları arandı.
+2 MiB'a kadar aday dosyalar 30 kaynak ve 38 R11 girdisinin SHA-256 listesiyle
+karşılaştırıldı. Sonraki taramalarda boyut, oluşturma ve değişiklik zamanları
+aynı kalan dosyaların ilk inceleme sonuçları kullanıldı. Projede kaynak
+fotoğrafları içeren eval/images, .git ve .venv kapsam dışında tutuldu.
+
+SINIRLAR
+Bu sonuç, erişilen konumlarda ve ölçüm aralığında gözlenen davranışı kapsar.
+Tarama aralarında silinen dosyalar, farklı kodlanmış kopyalar, işletim sistemi
+önbellekleri, telefon, tarayıcı profili ve bulut sağlayıcısı için silinme
+garantisi vermez. Python denetimi tüm işletim sistemi yazmalarını izlemez.
+Sonuç yalnızca bu test sunucusunun günlüklerini kapsar.
+
+TEKRARLAMA
+Proje kökünde Python 3.14, proje bağımlılıkları, Playwright ve Chrome ile
+python -B -m eval.artifact_scan --browser
+R10 kaynak fotoğrafları yerelde bulunmalıdır. Fotoğraflar Git'e eklenmez.
