@@ -1,0 +1,66 @@
+R15 | İnternet kesintisi, çift tıklama ve geciken yanıtlar
+Rabia Şenoğlu · 19 Aralık 2026 · rabia/r15
+Poimon 38bec1e · Windows · Chrome 159.0.8154.110 · Yerel Uvicorn
+
+Sonuç
+Yazılım testleri geçti. Çift tıklamalar ikinci bir kayıt oluşturmadı.
+Eski sürüme ait dört istek HTTP 409 ile reddedildi. Geciken fotoğraf
+sonucu öğretmenin elle girdiği çözümü değiştirmedi. Bu senaryolarda
+Ahmet'e düzeltme için aktarılacak bir hata bulunmadı.
+
+Sınır ve saha kontrolü
+İnternet kesintisi test sürecinde canlandırıldı. Telefonun fiziksel
+hotspot bağlantısı kapatılmadı. Gerçek cihaz kontrolü ortak provada
+yapılmalı. Çalışma yaprağı önizlemesi açıldı, fiziksel baskı alınmadı.
+
+1. İnternet kesildiğinde yerel çalışma
+   Çevrimiçi göstergeyi gördükten sonra uygulamanın bağlantı yoklamasına
+   ağ hatası döndürüldü. Tarayıcıya çevrimdışı olayı iletildi. Yerel
+   sunucu açık kaldı. Çevrimdışı uyarısı göründü. Fotoğraf okuma isteği
+   unavailable durumuyla döndü ve elle giriş açıldı. Model çağrısı 0.
+   1/2 + 1/4 = 1/4 + 1/4 = 2/4 satırı için K2 gösterildi. Gerekçe ve
+   öğretmen onayından sonra çevrimdışı havuzdan 3 geçerli öneri geldi.
+   Bir öneri seçildi ve öğrenci çalışma yaprağı açıldı.
+
+2. Çift tıklama
+   Sunucuda düğme başına sayılan POST istekleri
+   Elle aktarım       1     Gerekçe seçimi       1
+   Karar onayı        1     Alıştırma önerisi    1
+   Ölçüm, fotoğraf denemesinin başlattığı oturumu elle aktarım sayısından
+   ayırır. İki tıklamanın tek işlem oluşturduğu dört düğmede doğrulandı.
+
+3. Geciken öneri ve sürüm kilidi
+   Sürüm 2 onaylıyken yeni önerinin üretilmesi bekletildi. Öğretmen
+   satırı 1/2 + 1/4 = 3/4 olarak değiştirince yazdırma hemen kilitlendi.
+   Sürüm 3 kaydedildikten sonra eski işlem serbest bırakıldı.
+   Gecikmiş öneri      409    Eski onay             409
+   Eski seçim          409    Eski yazdırma         409
+   İlk sonuç arayüzden başlatılan yarışta, diğer üçü yerel API üzerinden
+   ölçüldü. Önceki onay, seçim ve öneriler temizlendi. Yeni sürümde
+   yazdırma kapalı kaldı. Eski yaprak sekmesi yenilendiğinde kilitlendi.
+
+4. Geciken fotoğraf ve yeniden bağlantı
+   Ayrı oturumda modelin yanıtı yerel test istemcisinde bekletildi.
+   Öğretmen farklı bir satırı elle kaydetti. Bekleyen okuma bitince hem
+   arayüzde hem sunucuda elle giriş, K2 ve güncel sürüm korundu.
+   Chrome ağ erişimi ayrıca kesildi. Sunucuya ulaşılamıyor uyarısı
+   göründü. Erişim geri gelince hazır göstergesi ve girilen satır korundu.
+
+Doğrulama
+İki tarayıcı çalıştırmasında ortak senaryolar geçti. İkinci tur ayrıca
+çevrimiçinden kesintiye geçişi ve eski öneri düğmelerinin kaldırılmasını
+doğruladı. Son turun ölçümleri eval/offline_race_results.json içinde.
+Yakalanmamış sayfa hatası 0. Gerçek Gemini çağrısı 0.
+Projenin ayrı pytest çalıştırmasında 171 test geçti.
+
+Tekrar çalıştırma
+Proje kökünde sanal ortam, Chrome ve Playwright gerekir. Bu makinede
+Playwright için ../work/browser dizini PYTHONPATH'e eklendi.
+python -B -m eval.r15_offline_race
+python -B -m pytest -q -p no:cacheprovider
+
+Ortak prova için fiziksel kontrol
+Uygulama dizüstünde localhost üzerinden açıkken telefonun internet
+paylaşımını kapatın. Başka internet bağlantısı olmadığını kontrol edin.
+Çevrimdışı uyarısını, elle girişten yaprağa geçişi ve düzenleme sonrası
+baskı kilidini doğrulayın. Bağlantıyı açıp göstergenin dönüşünü kaydedin.
