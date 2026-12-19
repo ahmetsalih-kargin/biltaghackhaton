@@ -44,12 +44,26 @@ function bumpVersion() {
   return state.requestVersion;
 }
 
+// iOS Safari, kamera açıkken sunucunun kapattığı bekleyen bağlantıyı tekrar kullanmaya çalışabilir;
+// GET'leri kendisi yeniden dener ama POST/PUT'u denemez ("Load failed"). Yalnızca AĞ hatasında
+// (sunucudan hiç yanıt gelmediğinde) bir kez yeniden denenir; sunucu yanıt verdiyse tekrar gönderilmez.
+async function fetchRetry(url, opts, retries = 1) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetch(url, opts);
+    } catch (err) {
+      if (attempt >= retries) throw err;
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+}
+
 async function api(method, url, body) {
   let res;
   try {
     const headers = { "X-KK-Client": "1" };  // Sunucu bu başlığı ister (başka sitelerden CSRF engeli)
     if (body) headers["Content-Type"] = "application/json";
-    res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    res = await fetchRetry(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
     if (res.status === 401) { location.href = "/pin"; return { ok: false, status: 401, data: { detail: "PIN gerekli." } }; }
   } catch {
     // Ağ hatası: çağıranlar normal hata yolundan uyarı gösterir
@@ -436,19 +450,26 @@ async function readPhoto(file) {
   const t0 = performance.now();
   let data;
   try {
-    const res = await fetch(`/api/read?request_version=${version}`, {
+    const res = await fetchRetry(`/api/read?request_version=${version}`, {
       method: "POST",
       headers: { "Content-Type": "image/jpeg", "X-KK-Client": "1" },
       body: shrunk.blob,
     });
     if (res.status === 401) { location.href = "/pin"; return; }
-    data = await res.json();
-    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      $("photo").disabled = false;
+      if (stale()) return;
+      $("readInfo").textContent = "";
+      showBanner(`Görsel gönderilemedi (${res.status}): ${data.detail || "bilinmeyen hata"}. Elle girişle devam edin.`, "err");
+      $("manualBox").open = true;
+      return;
+    }
   } catch (err) {
     $("photo").disabled = false;
     if (stale()) return;
     $("readInfo").textContent = "";
-    showBanner("Sunucuya ulaşılamadı. Elle girişle devam edin.", "err");
+    showBanner(`Sunucuya ulaşılamadı (${err && err.message ? err.message : "ağ hatası"}). Elle girişle devam edin.`, "err");
     $("manualBox").open = true;
     return;
   }

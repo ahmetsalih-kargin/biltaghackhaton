@@ -8,7 +8,7 @@
 | :---: | :--- |
 | ☐ | Dizüstü ve telefon %100 şarjlı, powerbank hazır |
 | ☐ | Radmin VPN kapalı (ağ bağdaştırıcısı **Disabled**) |
-| ☐ | Sunucu çalışıyor: `.venv\Scripts\uvicorn app.main:app --host 0.0.0.0 --port 8000` |
+| ☐ | Sunucu çalışıyor: `.\start.ps1` (keep-alive 75 sn; telefondan fotoğraf yüklemesi için gerekli) |
 | ☐ | Dizüstünde `http://localhost:8000` açık; sağ üstte **Telefon PIN** görünüyor |
 | ☐ | Telefon hotspot'a bağlı, `http://<dizüstü-IP>:8000` açıldı, PIN girildi |
 | ☐ | Sağ üstte "Görsel okuma hazır" yazıyor (internet ve anahtar tamam) |

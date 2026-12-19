@@ -36,8 +36,10 @@ Copy-Item .env.example .env   # sonra .env içine GEMINI_API_KEY yazın
 ## Çalıştırma
 
 ```powershell
-.venv\Scripts\uvicorn app.main:app --host 0.0.0.0 --port 8000
+.\start.ps1
 ```
+
+`start.ps1` sunucuyu `--host 0.0.0.0 --timeout-keep-alive 75` ile başlatır ve telefondan açılacak adresi yazar. Uzun keep-alive süresi gerekli: iPhone kamerası açıkken Safari bekleyen bağlantıyı tutar; sunucu bunu varsayılan 5 sn'de kapatırsa fotoğraf yüklemesi "Load failed" hatası verir. İstemci ayrıca ağ hatasında yüklemeyi bir kez yeniden dener.
 
 - Dizüstünde: `http://localhost:8000`
 - Telefondan (aynı hotspot): `http://<dizüstünün-IP-adresi>:8000` (IP için `ipconfig`). Windows Güvenlik Duvarı ilk açılışta izin isteyebilir; yalnızca **Özel ağ** için izin verin.
