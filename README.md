@@ -6,6 +6,12 @@
 
 **İlke:** Model satırları okur, kurallar (`fractions.Fraction`) hesaplar, öğretmen onaylar.
 
+## Fotoğraftan çift değerlendirme
+
+Varsayılan mod fotoğraftaki işlemi esas alır. Elle girişte yalnız ara adım veya yanıt girilecekse soru ayrıca seçilebilir. Fotoğrafta soru görünmüyorsa satırları öğretmen düzeltir.
+
+Gemini tek çağrıda hem satırları aktarır hem de her soruya 0 veya 100 önerir. Eksik ya da belirsiz yanıt puan dışıdır. Python aynı satırları kendi kurallarıyla değerlendirir. Puan veya örüntü farklıysa, eşleştirme yapılamazsa ya da satırlar değiştirilirse öğretmen karşılaştırması gerekir. Sınıf hesabına yalnız öğretmenin onayladığı motor puanı girer. Aynı okuma hatası iki değerlendirmeyi de etkileyebilir. Fotoğrafla karşılaştırma bu nedenle önemlidir.
+
 ## Hızlı değerlendirme
 
 **Çözüm → Kontrol → Sonuçlar** yolunda öğretmen satırları kontrol edip gerekçe seçmeden **Hızlı onayla** düğmesini kullanabilir. Belirsiz, eksik, desteklenmeyen ve seçili soruyla uyuşmayan sonuçlar puan dışıdır. Yalnızca DOGRU ve K1–K3 sonuçları sayılır. Örneğin 8 doğru, 2 yanlış, 2 belirsiz için puan 80/100 olur. Puanlanabilir soru yoksa puan verilmez. Hata türleri olası örüntülerdir. Kişisel yaprak için detaylı inceleme ve gerekçe doğrulaması gerekir.
@@ -17,11 +23,12 @@
 ```mermaid
 flowchart LR
     A["Öğrenci kâğıdı<br/>(cihazsız çözüm)"] --> B["1 · Fotoğraf<br/>(tarayıcıda küçültülür, üstveri silinir)<br/>veya elle giriş"]
-    B --> C["Gemini 3.1 Flash-Lite<br/>yalnızca satır okur (JSON şema)"]
+    B --> C["Gemini 3.1 Flash-Lite<br/>satırlar ve ayrı puan önerileri"]
     C --> D["İzinli karakter filtresi<br/>(kenar notu satıra girmez)"]
     D --> E["2 · Yan yana denetim<br/>düzenleme → sürüm +1, onay düşer"]
     E --> F["Kural motoru (Fraction)<br/>K1 / K2 / K3 / Doğru / Belirsiz"]
-    F --> Q["3 · Sonuçlar ve taslak puan"]
+    F --> Q["3 · Karşılaştırma ve taslak puan"]
+    C --> Q
     Q --> S["Hızlı onay ve sınıf analizi"]
     Q --> G["İsteğe bağlı sözlü gerekçe"]
     G --> H["4 · Öğretmen onayı<br/>(eski sürüm → 409)"]
@@ -29,7 +36,7 @@ flowchart LR
     I --> J["5 · A4 kesir şeritli yaprak<br/>+ öğretmen anahtarı + tahta modu"]
 ```
 
-- **Yapay zekâ karar vermez:** Model yalnızca satır okur ve alıştırma önerir. Doğru/yanlış kararını ve cevabı `Fraction` verir, son söz öğretmenindir.
+- **Öğretmen onayı** puan ve kişisel çalışma yaprağı için zorunludur. Modelin puan önerisi matematik motorunun sonucunu değiştirmez.
 - **Veri:** Ham görsel diske ve loga yazılmaz; oturumlar bellekte ve anonimdir (kod: harf + 2 rakam).
 - **İsteğe bağlı öğrenci gelişimi** için öğretmen bilgisayarında aynı tarayıcı profiliyle aynı localhost adresini veya HTTPS kullanın. Telefonun düz HTTP bağlantısında yalnız anonim akış çalışır. Öğretmen onayından sonra “Gelişime kaydet” ile profili ve soru sonuçlarını doğrulayın. Değerlendirme dışı sorular sayılmaz. Tekrar kaydetmek aynı çalışmayı günceller. Sonradan değişen kâğıtlar için yeniden onaylayıp kaydı güncelleyin. Geçmiş bağımsız bir öğretmen kaydıdır.
 - İsim, gözlem ve soru bazlı sonuçlar yalnız tarayıcının yerel deposunda AES-GCM ile şifrelenir. Parola saklanmaz (PBKDF2-SHA256, 600.000 tur). Fotoğrafa ve işlem alanına isim yazmayın. Gelişim penceresi kapanınca, sekme gizlenince veya üç dakika işlem yapılmayınca kilitlenir. Parola kurtarma ve cihazlar arasında eşitleme yoktur. Geçmişten çalışma veya profil silinebilir. Demo sıfırlama geçmişi korur, site verilerini temizlemek tüm profilleri siler. Ortak bilgisayarda ayrı öğretmen profili kullanın.

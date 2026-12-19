@@ -192,7 +192,7 @@ def _expr(ops: tuple) -> str:
     return f"{ops[0]}/{ops[1]} + {ops[2]}/{ops[3]}"
 
 
-def split_problems(lines: list[str], known_questions) -> list[dict]:
+def split_problems(lines: list[str], known_questions, automatic=False) -> list[dict]:
     """Satırları sorulara böler. Emin olunamazsa BÖLMEZ ve boş liste döner (eski tek soru davranışı).
 
     - Numaralı satır ("2) …") her zaman yeni soru başlatır; sorusu satırın kendi iki kesirli toplamasıdır
@@ -209,6 +209,8 @@ def split_problems(lines: list[str], known_questions) -> list[dict]:
         segments = [s.strip() for s in text.removeprefix("=").split("=")]
         ops = None if continuation else _addition(segments[0])
         match = next((q for q, o in known if ops and o and _same_addition(ops, o)), None)
+        if automatic and ops:
+            match = _expr(ops)
         if numbered or (not problems and has_labels):
             label = _NUMBERING.match(line)
             problems.append({"question_expr": match or (_expr(ops) if ops else None), "lines": [text],
@@ -266,15 +268,17 @@ def aggregate(items: list[dict]) -> dict:
             "reason": f"{n} sorudan bazılarında sonuç belirsiz. Satırları kontrol edin."}
 
 
-def diagnose_paper(question_expr: str, lines: list[str], known_questions) -> tuple[dict, list[dict]]:
-    """Tek numaralı soruda yazılan işlem, numarasız tek soruda seçili soru kullanılır.
+def diagnose_paper(question_expr: str, lines: list[str], known_questions, automatic=False) -> tuple[dict, list[dict]]:
+    """Otomatik modda numarasız soruda da işlem kâğıttan alınır.
     Birden fazla soru varsa her soru kendi işlemine göre ayrı teşhis edilir; genel öneri aggregate()."""
-    problems = split_problems(lines, known_questions)
+    problems = split_problems(lines, known_questions, automatic)
     if not problems:
-        if lines and _NUMBERING.match(lines[0]):
+        if lines and (automatic or _NUMBERING.match(lines[0])):
             ops = _addition(strip_numbering(lines[0])[0].split("=")[0])
             expr = _expr(ops) if ops else None
             decision = _diagnose_item(expr, lines)
+            if not expr and automatic:
+                decision["reason"] = "İki kesirli toplama işlemi okunamadı. Kontrol bölümünde soruyu ve sonucu doğrulayın."
             decision["paper_question"] = expr or "desteklenmeyen tip"
             return decision, []
         if lines and (_OTHER_OP.search(lines[0]) or lines[0].split("=")[0].count("+") > 1):

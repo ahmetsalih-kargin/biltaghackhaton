@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
 from app import (access, cards_data, engine_bridge, exercise_gen, netcheck, results,  # noqa: E402
-                 session_store, timing, vlm_reader)
+                 second_opinion, session_store, timing, vlm_reader)
 from app.schemas import (Approval, ExerciseChoice, ExerciseRequest, LinesUpdate, PinRequest,  # noqa: E402
                          RationaleUpdate, ReadResponse, StartSession, TimingRecord)
 
@@ -190,6 +190,9 @@ async def read_image(
         if not accepted and resp.status == "ok":
             resp.status = "unreadable"
         resp.rejected_line_count = len(rejected)
+        if resp.status == "ok":
+            resp.reading_id = second_opinion.remember(
+                accepted, getattr(outcome.result, "suggestions", []), rejected)
         # Modelin kendi bayrağı ayrı tutulur (§7.2 ölçümü için); filtre sonucu rejected_line_count'ta.
         resp.non_math_text_detected = outcome.result.non_math_text_detected
 
@@ -242,7 +245,8 @@ def get_session(code: str):
 
 @app.put("/api/session/{code}/lines")
 def update_lines(code: str, body: LinesUpdate):
-    result = _session_call(session_store.set_lines, code, body.lines, body.input_channel, body.version)
+    result = _session_call(session_store.set_lines, code, body.lines, body.input_channel, body.version,
+                           body.reading_id, body.automatic or body.input_channel == "photo")
     if isinstance(result, dict):
         log.info("lines session=%s version=%d lines=%d pattern=%s",
                  result["session_code"], result["version"], len(result["lines"]), result["diagnosis"]["pattern"])
@@ -256,7 +260,7 @@ def set_rationale(code: str, body: RationaleUpdate):
 
 @app.post("/api/session/{code}/approve")
 def approve(code: str, body: Approval):
-    result = _session_call(session_store.approve, code, body.version, body.card, body.quick)
+    result = _session_call(session_store.approve, code, body.version, body.card, body.quick, body.reviewed)
     if isinstance(result, dict):
         log.info("approve session=%s version=%d card=%s", result["session_code"], result["version"], result["selected_card"])
     return result

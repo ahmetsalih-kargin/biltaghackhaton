@@ -127,7 +127,7 @@ async function batchReadOne(it, question) {
   it.session = s.data;
   if (data.status === "ok" && data.lines && data.lines.length) {
     const r = await api("PUT", `/api/session/${it.code}/lines`,
-      { lines: data.lines, input_channel: "photo", version: s.data.version });
+      { lines: data.lines, input_channel: "photo", version: s.data.version, reading_id: data.reading_id });
     if (!r.ok) throw new Error(r.data.detail || "satırlar kaydedilemedi");
     it.session = r.data;
   }

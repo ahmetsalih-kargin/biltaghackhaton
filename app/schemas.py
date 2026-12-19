@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 
 MathLine = Annotated[str, Field(max_length=80)]
+Suggestion = Literal["DOGRU_100", "K1_0", "K2_0", "K3_0", "YANLIS_0", "BELIRSIZ"]
 
 
 class VlmResult(BaseModel):
@@ -12,6 +13,7 @@ class VlmResult(BaseModel):
     lines: list[MathLine] = Field(max_length=20, description="Kâğıttaki matematik işlem satırları, yukarıdan aşağıya, yazıldığı gibi.")
     readable: bool = Field(description="Tüm işlem satırları güvenle okunabildiyse true.")
     non_math_text_detected: bool = Field(description="Kâğıtta matematik dışı yazı (not, isim, rica, talimat) varsa true.")
+    suggestions: list[Suggestion] = Field(default_factory=list, max_length=20)
 
 
 ReadStatus = Literal["ok", "unreadable", "quota", "unavailable", "not_configured"]
@@ -25,6 +27,8 @@ class StartSession(BaseModel):
 
 
 class LinesUpdate(BaseModel):
+    reading_id: str | None = Field(default=None, max_length=64)
+    automatic: bool = False
     lines: list[MathLine] = Field(max_length=20)
     version: int | None = Field(default=None, ge=0)
     input_channel: Literal["photo", "manual"] = "manual"
@@ -36,6 +40,7 @@ class RationaleUpdate(BaseModel):
 
 
 class Approval(BaseModel):
+    reviewed: bool = False
     quick: bool = False
     version: int
     card: str
@@ -68,6 +73,7 @@ class TimingRecord(BaseModel):
 
 
 class ReadResponse(BaseModel):
+    reading_id: str | None = None
     status: ReadStatus
     request_version: int
     lines: list[str] = Field(default_factory=list)

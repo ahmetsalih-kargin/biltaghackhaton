@@ -29,7 +29,9 @@ function renderScore(s, approved) {
   }
   $("detailMode").hidden = !score || !s.lines.length;
   $("quickApprove").hidden = !!approved || !!s?.rationale_outcome;
+  $("quickApprove").textContent = s?.comparison ? "Kontrol ettim · onayla" : "Hızlı onayla";
   $("quickApprove").disabled = score?.points == null || !!approved || !!s?.rationale_outcome;
+  renderComparison(s, approved);
   $("openSheet").hidden = !approved || !s.printable;
   const next = typeof batchNextIndex === "function" && approved ? batchNextIndex(batch.current) : -1;
   $("quickNext").hidden = next < 0 || batch.current < 0 || batch.items[batch.current]?.code !== s?.session_code;
@@ -104,10 +106,49 @@ function reviewReason(it) {
   if (batchApproved(it) || ["waiting","reading"].includes(it.state)) return "";
   const s = it.session;
   if (!s?.score || !s.lines.length) return "Okuma kontrolü";
+  if (s.comparison && s.comparison.status !== "agree") return "Puan kontrolü";
   if (s.score.mismatch) return "Soru uyuşmuyor";
   if (it.filteredLines || s.rejected_line_count) return "Filtrelenen satır";
   if (s.score.excluded) return "Puan dışı soru";
   const types = Object.entries(s.score.patterns).filter(([,n])=>n>0);
   if (types.length > 1) return "Birden fazla hata türü";
   return types.length && types[0][1] > 1 ? "Tekrarlanan "+types[0][0] : "";
+}
+
+function renderComparison(s, approved) {
+  const box = $("aiResult"), gate = $("reviewGate"), check = $("verifyScore");
+  const c = !state.dirty && s?.comparison;
+  $("scoreEvidence").hidden = !c || !state.previewUrl;
+  $("scoreLines").textContent = c ? s.lines.join("\n") : "";
+  const revision = c ? s.paper_id+"-"+s.version : "";
+  if (box.dataset.revision !== revision) check.checked = false;
+  box.dataset.revision = revision;
+  box.replaceChildren();
+  box.hidden = !c;
+  gate.hidden = !c || c.status === "agree" || approved || !s.lines.length;
+  if (!c) return;
+  const labels = {DOGRU:"Doğru",BELIRSIZ:"Belirsiz",YANLIS:"Yanlış"};
+  const summary = {
+    agree:"İki değerlendirme uyumlu. Fotoğraftaki sayıları yine de kontrol edin.",
+    disagree:"Değerlendirmeler farklı. Onaydan önce fotoğrafı ve işlemi karşılaştırın.",
+    edited:"Satırlar değişti. Önceki yapay zekâ puanı kaldırıldı.",
+    unavailable:"Okuma kaydı doğrulanamadı. İşlemi kontrol edin.",
+    unaligned:"Öneriler sorularla eşleştirilemedi. İşlemi kontrol edin."
+  };
+  box.className = c.status === "agree" ? "matched" : "review";
+  const title = document.createElement("strong");
+  const points = n => n == null ? "puan yok" : n+"/100";
+  title.textContent = "Poimon AI önerisi · "+points(c.points)+"   /   Matematik motoru · "+points(s.score.points);
+  box.append(title);
+  scoreNote(box,summary[c.status]);
+  c.rows.forEach((row,i)=>{
+    if (row.agree && row.ai === "DOGRU") return;
+    const label = s.items[i]?.label || String(i+1);
+    scoreNote(box,"Soru "+label+" · AI "+(labels[row.ai] || row.ai)+" · Motor "+(labels[row.engine] || row.engine));
+  });
+  if (!gate.hidden && !check.checked) {
+    $("quickApprove").disabled = true;
+    document.querySelector('[data-go="s4"]').disabled = true;
+    $("approveBtn").disabled = true;
+  }
 }

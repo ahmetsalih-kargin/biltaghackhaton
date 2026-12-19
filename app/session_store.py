@@ -12,7 +12,7 @@ import time
 import uuid
 from dataclasses import asdict, dataclass, field
 
-from app import cards_data, engine_bridge, scoring
+from app import cards_data, engine_bridge, scoring, second_opinion
 
 SESSION_CODE_RE = re.compile(r"^[A-Z][0-9]{2}$")
 MAX_SESSIONS = 300
@@ -52,6 +52,7 @@ class Session:
     chosen_exercise: dict | None = None
     # Aynı geçici kod tekrar kullanılabilir. Bu kimlik yalnızca tek bir kâğıda aittir.
     paper_id: str = field(default_factory=lambda: uuid.uuid4().hex)
+    comparison: dict | None = None
 
     @property
     def printable(self) -> bool:
@@ -114,7 +115,7 @@ def _get(code: str) -> Session:
 
 def start(code: str, question_expr: str, photo_status: str | None = None, batch: bool = False) -> dict:
     code = _check_code(code)
-    if question_expr not in cards_data.QUESTIONS:
+    if question_expr != "auto" and question_expr not in cards_data.QUESTIONS:
         raise Invalid("Bu soru desteklenen soru ailesinde değil.")
     if photo_status is not None and photo_status not in PHOTO_FAILED | {"ok"}:
         raise Invalid("Bilinmeyen fotoğraf durumu.")
@@ -149,7 +150,8 @@ def get(code: str) -> dict:
         return _get(code).public()
 
 
-def set_lines(code: str, raw_lines: list[str], input_channel: str, version: int | None = None) -> dict:
+def set_lines(code: str, raw_lines: list[str], input_channel: str, version: int | None = None,
+              reading_id=None, automatic=False) -> dict:
     if input_channel not in ("photo", "manual"):
         raise Invalid("input_channel photo veya manual olmalı.")
     accepted, rejected = engine_bridge.sanitize_lines(raw_lines)
@@ -158,8 +160,16 @@ def set_lines(code: str, raw_lines: list[str], input_channel: str, version: int 
         if version is not None:
             _require_current(s, version, "Düzenleme")
         # Teşhis, oturum DEĞİŞMEDEN önce hesaplanır: hata olursa yarım güncelleme kalmaz.
-        # Tek soruda eski yol (seçili soruya göre); birden fazla soruda soru başına teşhis.
-        diagnosis, items = engine_bridge.diagnose_paper(s.question_expr, accepted, cards_data.QUESTIONS)
+        photo = input_channel == "photo"
+        diagnosis, items = engine_bridge.diagnose_paper(
+            s.question_expr, accepted, cards_data.QUESTIONS,
+            automatic=bool(reading_id) or automatic or s.question_expr == "auto")
+        if photo and reading_id:
+            s.comparison = second_opinion.compare(reading_id, accepted, diagnosis, items)
+        elif photo and (s.comparison or automatic or s.question_expr == "auto"):
+            s.comparison = {"status": "edited", "points": None, "rows": []}
+        else:
+            s.comparison = None
         s.version += 1
         _versions[s.session_code] = s.version
         s.lines = accepted
@@ -206,7 +216,7 @@ def set_rationale(code: str, version: int, outcome: str) -> dict:
         return s.public()  # Anlık görüntü kilit İÇİNDE alınır
 
 
-def approve(code: str, version: int, card: str, quick: bool = False) -> dict:
+def approve(code: str, version: int, card: str, quick: bool = False, reviewed: bool = False) -> dict:
     if card not in cards_data.CARD_CHOICES:
         raise Invalid("Kart K1, K2, K3 veya NONE olmalı.")
     with _lock:
@@ -215,6 +225,8 @@ def approve(code: str, version: int, card: str, quick: bool = False) -> dict:
         if not s.lines:
             raise Invalid("Onaylanacak satır yok.")
         score = scoring.evaluate(s)
+        if s.comparison and s.comparison["status"] != "agree" and not reviewed:
+            raise Invalid("Fotoğrafı ve matematik sonucunu karşılaştırıp kontrolü doğrulayın.")
         if quick:
             if card != "NONE" or s.rationale_outcome or s.approved_version is not None:
                 raise Invalid("Hızlı onay yalnızca gerekçesiz, onaysız puanlar için geçerli.")
@@ -374,6 +386,7 @@ def close(code: str, version: int | None = None) -> None:
 
 def reset_all() -> int:
     with _lock:
+        second_opinion.clear()
         n = len(_sessions)
         _sessions.clear()
         _decisions.clear()

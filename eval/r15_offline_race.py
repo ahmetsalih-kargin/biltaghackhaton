@@ -95,6 +95,7 @@ def run():
                 def open_case(code):
                     p.goto(url)
                     p.fill("#sessionCode", code)
+                    p.click("#questionOptions summary")
                     p.select_option("#question", label="1/2 + 1/4")
 
                 def manual():

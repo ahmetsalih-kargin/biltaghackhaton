@@ -61,6 +61,8 @@ function setPreview(blob) {
   $("previewEmpty").hidden = !!blob;
   if (blob) $("previewImg").src = state.previewUrl;
   else $("previewImg").removeAttribute("src");
+  if (blob) $("scorePhoto").src = state.previewUrl;
+  else $("scorePhoto").removeAttribute("src");
 }
 
 function bumpVersion() {
@@ -106,6 +108,8 @@ function sessionCode() { return $("sessionCode").value.trim().toUpperCase(); }
 function drawFractions() {
   const box = document.querySelector(".fractions");
   box.replaceChildren();
+  box.hidden = $("question").value === "auto";
+  if (box.hidden) return;
   $("question").value.split("+").forEach((value, idx) => {
     const [num, den] = value.split("/").map(Number);
     if (idx) box.append("+");
@@ -164,26 +168,26 @@ function linesChanged() {
   state.saveTimer = setTimeout(saveLines, SAVE_DEBOUNCE_MS);
 }
 
-function saveLines() {
+function saveLines(readingId = null) {
   clearTimeout(state.saveTimer);
   state.saveTimer = null;
   if (!state.session) return;
   const seq = ++state.saveSeq;
   state.dirty = true;
   renderDecision();
-  const task = () => persistLines(seq);
+  const task = () => persistLines(seq, readingId);
   state.queue = state.queue.then(task, task);
   return state.queue;
 }
 
-async function persistLines(seq) {
+async function persistLines(seq, readingId) {
   if (seq !== state.saveSeq || !state.session) return;
   const s = state.session;
   const edit = state.requestVersion;
   const hadApproval = s.approved_version !== null;
   $("saveState").textContent = "· kaydediliyor…";
   const r = await api("PUT", "/api/session/" + s.session_code + "/lines",
-    { lines: currentLines(), input_channel: state.channel, version: s.version });
+    { lines: currentLines(), input_channel: state.channel, version: s.version, reading_id: readingId });
   if (s !== state.session) return;
   if (r.ok) state.session = r.data;
   if (edit !== state.requestVersion || seq !== state.saveSeq) return;
@@ -546,7 +550,7 @@ async function approve(quick = false) {
   $("approveBtn").disabled = true;
   for (const b of $("cardChoices").children) b.disabled = true;
   const s = state.session;
-  const r = await api("POST", `/api/session/${s.session_code}/approve`, { version: s.version, card: quick ? "NONE" : state.selectedCard, quick });
+  const r = await api("POST", `/api/session/${s.session_code}/approve`, { version: s.version, card: quick ? "NONE" : state.selectedCard, quick, reviewed: $("verifyScore").checked });
   if (s !== state.session || state.dirty) return;
   state.exerciseResult = null;
   handleDecisionResponse(r);
@@ -765,7 +769,7 @@ async function readPhoto(file) {
   renderLines(data.status === "ok" ? data.lines || [] : []);
   timingOnRead();
   if (data.status === "ok" && data.lines?.length) {
-    await saveLines();
+    await saveLines(data.reading_id);
     if (!stale() && !$("panel-s1").hidden) showPanel("s2");
   }
   else renderDecision();
@@ -829,6 +833,7 @@ $("previewImg").addEventListener("keydown", (e) => {
 });
 $("approveBtn").addEventListener("click", () => approve());
 $("quickApprove").onclick = () => approve(true);
+$("verifyScore").onchange = renderDecision;
 $("proposeBtn").addEventListener("click", proposeExercises);
 $("defaultExerciseBtn").addEventListener("click", () => chooseExercise(null));
 $("printBtn").addEventListener("click", preparePrint);

@@ -140,6 +140,7 @@ def check(browser, url, width):
 def check_review_queue(browser, url):
     """50 yerel kâğıt, gerçek oturum API'si, temsili okuma yanıtları."""
     from pathlib import Path
+    from app import second_opinion
     p = browser.new_page(viewport={"width": 360, "height": 800})
     p.set_default_timeout(7000)
     errors = []
@@ -153,8 +154,12 @@ def check_review_queue(browser, url):
     def read(route):
         i = len(reads) + 1
         reads.append(i)
+        lines = samples.get(i, [good])
+        votes = {2: ["K1_0", "K1_0"], 4: ["K1_0","K2_0"], 6:["BELIRSIZ"],
+                 7:["K1_0"], 8:["K2_0"]}.get(i, ["DOGRU_100"])
         route.fulfill(json={"status": "unreadable" if i == 9 else "ok",
-                            "lines": samples.get(i, [good]), "rejected_line_count": int(i == 50)})
+                            "reading_id": second_opinion.remember(lines,votes,i==50),
+                            "lines": lines, "rejected_line_count": int(i == 50)})
 
     def speed_up(route):
         response = route.fetch()
@@ -174,7 +179,7 @@ def check_review_queue(browser, url):
     rows.first.wait_for()
     assert rows.count() == 50
     p.check("#reviewOnly")
-    assert [x.split()[0] for x in rows.all_inner_texts()] == ["T02","T04","T06","T09","T50"]
+    assert [x.split()[0] for x in rows.all_inner_texts()] == ["T02","T04","T06","T08","T09","T50"]
     assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
     rows.first.click()
     p.click('#panel-s2 [data-go="s3"]')
@@ -190,7 +195,18 @@ def check_review_queue(browser, url):
     assert "kendi sözlerinle" in p.inner_text("#teacherQuestion")
     p.click('[data-panel="s2"]')
     p.click("#batchBack")
-    p.locator("#reviewCount").filter(has_text="4 / 50").wait_for()
+    p.locator("#reviewCount").filter(has_text="5 / 50").wait_for()
+    rows.filter(has_text="T08").click()
+    p.click('#panel-s2 [data-go="s3"]')
+    assert p.is_disabled("#quickApprove") and "farklı" in p.inner_text("#aiResult")
+    p.check("#verifyScore")
+    assert p.is_enabled("#quickApprove")
+    p.click('[data-panel="s2"]')
+    p.fill("#lines input", "1/3 + 1/6 = 2/9")
+    p.click('#panel-s2 [data-go="s3"]')
+    assert not p.is_checked("#verifyScore") and p.is_disabled("#quickApprove")
+    assert "kaldırıldı" in p.inner_text("#aiResult")
+    p.click('[data-panel="sStats"]')
     p.uncheck("#reviewOnly")
     assert rows.count() == 50
     assert not errors, errors
