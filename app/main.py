@@ -192,7 +192,7 @@ async def read_image(
         resp.rejected_line_count = len(rejected)
         if resp.status == "ok":
             resp.reading_id = second_opinion.remember(
-                accepted, getattr(outcome.result, "suggestions", []), rejected)
+                accepted, getattr(outcome.result, "suggestions", []), rejected, outcome.verification)
         # Modelin kendi bayrağı ayrı tutulur (§7.2 ölçümü için); filtre sonucu rejected_line_count'ta.
         resp.non_math_text_detected = outcome.result.non_math_text_detected
 

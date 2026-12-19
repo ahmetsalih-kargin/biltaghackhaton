@@ -8,11 +8,14 @@ MathLine = Annotated[str, Field(max_length=80)]
 Suggestion = Literal["DOGRU_100", "K1_0", "K2_0", "K3_0", "YANLIS_0", "BELIRSIZ"]
 
 
-class VlmResult(BaseModel):
+class Transcript(BaseModel):
     """Modelden beklenen JSON. Şemaya uymayan yanıt 'okunamadı' sayılır."""
     lines: list[MathLine] = Field(max_length=20, description="Kâğıttaki matematik işlem satırları, yukarıdan aşağıya, yazıldığı gibi.")
     readable: bool = Field(description="Tüm işlem satırları güvenle okunabildiyse true.")
     non_math_text_detected: bool = Field(description="Kâğıtta matematik dışı yazı (not, isim, rica, talimat) varsa true.")
+
+
+class VlmResult(Transcript):
     suggestions: list[Suggestion] = Field(default_factory=list, max_length=20)
 
 

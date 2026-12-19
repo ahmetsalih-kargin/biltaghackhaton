@@ -42,6 +42,11 @@ def approve(c,s,verified=False):
 def test_auto_overrides_old_dropdown(client,monkeypatch,line,vote,points):
     s,_ = run(client,monkeypatch,[line],[vote])
     assert s["diagnosis"]["paper_question"] == line.split(" =")[0]
+    if points == 100:
+        assert s["score"]["points"] is s["comparison"]["points"] is None
+        assert s["score"]["pending_review"] and approve(client,s).status_code == 400
+        assert approve(client,s,True).json()["score"]["points"] == 100
+        return
     assert s["score"]["points"] == s["comparison"]["points"] == points
     assert s["comparison"]["status"] == "agree"
     assert approve(client,s).is_success
@@ -86,7 +91,7 @@ def test_edit_and_reuse(client,monkeypatch):
     data.update(version=other["version"],lines=["1/4 + 2/4 = 3/4"])
     edited = client.put(path+"/lines",json=data).json()
     assert edited["comparison"]["status"] == "edited"
-    assert edited["score"]["points"] == 100 and not approve(client,edited).is_success
+    assert edited["score"]["pending_review"] and not approve(client,edited).is_success
 
 
 def test_changed_transcript(client,monkeypatch):
@@ -99,3 +104,49 @@ def test_missing_question_or_invalid(client,monkeypatch,text):
     s,_ = run(client,monkeypatch,[text],["DOGRU_100"])
     assert s["score"]["points"] is None
     assert not approve(client,s,True).is_success
+
+
+@pytest.mark.parametrize("lines", [
+    ["5/6 + 1/3 =", "5/6 + 2/6 = 7/6"],
+    ["3/4 + 1/2 = 5/4 = 1 1/4"],
+])
+@pytest.mark.parametrize("status", ["match", "different", "uncertain", "unavailable"])
+def test_misread_full_score(client, monkeypatch, lines, status):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from app import netcheck
+    from app.schemas import Transcript
+
+    calls = []
+
+    def generate(**kw):
+        calls.append(kw["contents"][1])
+        if len(calls) == 1:
+            result = VlmResult(lines=lines, readable=True, non_math_text_detected=False,
+                               suggestions=["DOGRU_100"])
+        elif status == "unavailable":
+            raise TimeoutError()
+        else:
+            result = Transcript(lines=lines if status == "match" else ["3/4 + 1/2 = 5/4 = 1/4"],
+                                readable=status != "uncertain", non_math_text_detected=False)
+        return SimpleNamespace(text=result.model_dump_json())
+
+    monkeypatch.setattr(netcheck, "internet_ok", lambda: True)
+    monkeypatch.setattr(vlm_reader, "is_configured", lambda: True)
+    monkeypatch.setattr(vlm_reader, "call_slot", lambda: nullcontext(True))
+    monkeypatch.setattr(vlm_reader, "_get_client", lambda: SimpleNamespace(
+        models=SimpleNamespace(generate_content=generate)))
+    read = client.post("/api/read", content=bytes.fromhex("ffd8ffd9"),
+                       headers={"Content-Type": "image/jpeg"}).json()
+    assert calls == [vlm_reader.PROMPT, vlm_reader.VERIFY_PROMPT]
+    s = client.post("/api/session", json=dict(session_code="H01", question_expr="auto")).json()
+    s = client.put(path+"/lines", json=dict(version=s["version"], input_channel="photo",
+                   lines=read["lines"], reading_id=read["reading_id"])).json()
+    assert s["comparison"]["verification"] == status
+    assert s["score"]["pending_review"] and s["score"]["points"] is None
+    assert s["comparison"]["rows"][0]["points"] is None
+    for quick in (True, False):
+        assert client.post(path+"/approve", json=dict(
+            version=s["version"], card="NONE", quick=quick)).status_code == 400
+    assert not s["printable"]
+    assert client.get("/api/stats").json()["analysis"]["graded"] == 0

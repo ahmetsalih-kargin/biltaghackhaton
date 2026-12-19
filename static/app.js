@@ -4,8 +4,8 @@
 // Sürüm/onay kilidi sunucuda tutulur; arayüz yalnızca sunucunun söylediğini gösterir.
 "use strict";
 
-const MAX_SIDE = 1024;      // Uzun kenar (px)
-const JPEG_QUALITY = 0.8;
+const MAX_SIDE = 2048;
+const JPEG_QUALITY = 0.94;
 const SAVE_DEBOUNCE_MS = 400;
 
 const $ = (id) => document.getElementById(id);
@@ -380,11 +380,12 @@ function renderDecision() {
   // Adım 3
   const pattern = s ? s.diagnosis.pattern : null;
   $("patternLabel").textContent = !s ? "—"
+    : s.score?.pending_review ? "Kontrol bekliyor"
     : pattern === "DOGRU" ? "Doğru" : pattern === "BELIRSIZ" ? "Belirsiz"
     : (cfg && cfg.cards[pattern] ? `${pattern} · ${cfg.cards[pattern].teacher_label}` : pattern);
   $("engineTag").innerHTML = s && s.diagnosis.engine === "stub" ? '<span class="tag">geçici kural motoru</span>' : "";
   const paperQuestion = s?.diagnosis.paper_question;
-  $("patternReason").textContent = s
+  $("patternReason").textContent = s?.score?.pending_review ? "Önce fotoğraftaki işlemi doğrulayın." : s
     ? (paperQuestion ? "Kâğıttaki soru · " + paperQuestion + " — " : "") + (s.diagnosis.reason || "")
     : "";
   renderItems(s, cfg);
@@ -630,16 +631,27 @@ async function shrinkToJpeg(file) {
   const src = await decodeImage(file);
   try {
     const w = src.width, h = src.height;
-    const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+    // Dar, yan çekilmiş işlem şeritleri. Normal portre sayfalarını döndürme.
+    const rotate = h >= 2 * w && $("rotateStrip").checked;
     const canvas = document.createElement("canvas");
-    canvas.width = Math.round(w * scale);
-    canvas.height = Math.round(h * scale);
-    canvas.getContext("2d").drawImage(src, 0, 0, canvas.width, canvas.height);
-
-    const encoded = await new Promise((res) => canvas.toBlob(res, "image/jpeg", JPEG_QUALITY));
-    if (!encoded) throw new Error("JPEG üretilemedi");
-    const blob = await stripJpegMetadata(encoded);
-    return { blob, width: canvas.width, height: canvas.height, originalBytes: file.size };
+    for (const side of [MAX_SIDE, 1536, 1024]) {
+      const scale = Math.min(1, side / Math.max(w, h));
+      const width = Math.max(1, Math.round(w*scale)), height = Math.max(1, Math.round(h*scale));
+      canvas.width = rotate ? height : width;
+      canvas.height = rotate ? width : height;
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingQuality = "high";
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (rotate) { ctx.translate(0, width); ctx.rotate(-Math.PI/2); }
+      ctx.drawImage(src, 0, 0, width, height);
+      const encoded = await new Promise(res => canvas.toBlob(res, "image/jpeg", JPEG_QUALITY));
+      if (!encoded) throw new Error("JPEG üretilemedi");
+      if (encoded.size > 2 * 1024 * 1024) continue;
+      const blob = await stripJpegMetadata(encoded);
+      return { blob, width: canvas.width, height: canvas.height, originalBytes: file.size };
+    }
+    throw new Error("Görsel çok büyük");
   } finally { src.close?.(); }
 }
 

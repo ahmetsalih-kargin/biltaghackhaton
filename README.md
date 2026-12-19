@@ -135,3 +135,9 @@ Sunucu dizüstünde çalıştığı için **internet kesildiğinde dizüstündek
 - Ham görsel diske ve loga yazılmaz; loglarda yalnızca sayılar tutulur.
 - Gemini ücretsiz katmanında gönderilen içerik ürün iyileştirmede kullanılabilir. Bu yüzden yalnızca kurmaca, isimsiz kâğıtlar kullanılır.
 - `.env` ve test görselleri depoya girmez (`.gitignore`).
+
+## Fotoğraftan tam puan kontrolü
+
+Tarayıcı en uzun kenarı en fazla 2048 piksel olan JPEG hazırlar. 2 MiB sınırı aşılırsa 1536 ve 1024 pikseli dener. Yüksekliği genişliğinin en az iki katı olan fotoğrafları sola döndürür. Dikey şeritlerde bu seçeneği yüklemeden önce **Soru ve fotoğraf ayarları** içinden kapatabilirsiniz.
+
+Motorun tam puan adayı olarak gördüğü fotoğraf aynı modele ilk yanıt gösterilmeden tekrar gönderilir. Bu işlem ek süre ve kota kullanır. İkinci okuma farklı veya belirsizse ya da yapılamazsa arayüz uyarır. İki okuma aynı hatayı yapabilir. Tam puan için öğretmen fotoğraftaki sayıları kontrol eder, gerekirse satırı düzeltir ve onaylar. Fotoğrafta onay öncesi tam puan yerine `score.pending_review` gelir. Sunucu bu durumda hem hızlı hem ayrıntılı onayda `reviewed=true` ister. Elle girişte ikinci okuma yoktur.

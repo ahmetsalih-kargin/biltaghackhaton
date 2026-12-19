@@ -30,7 +30,7 @@ function renderScore(s, approved) {
   $("detailMode").hidden = !score || !s.lines.length;
   $("quickApprove").hidden = !!approved || !!s?.rationale_outcome;
   $("quickApprove").textContent = s?.comparison ? "Kontrol ettim · onayla" : "Hızlı onayla";
-  $("quickApprove").disabled = score?.points == null || !!approved || !!s?.rationale_outcome;
+  $("quickApprove").disabled = (score?.points == null && !score?.pending_review) || !!approved || !!s?.rationale_outcome;
   renderComparison(s, approved);
   $("openSheet").hidden = !approved || !s.printable;
   const next = typeof batchNextIndex === "function" && approved ? batchNextIndex(batch.current) : -1;
@@ -38,6 +38,11 @@ function renderScore(s, approved) {
   $("quickNext").onclick = () => batchOpen(next);
   if (!score || !s.lines.length) {
     host.textContent = state.dirty ? "Güncel satırlar kaydediliyor…" : "Önce bir çözüm girin.";
+    return;
+  }
+  if (score.pending_review) {
+    host.textContent = "Puan için fotoğraf kontrolü bekleniyor.";
+    if (score.excluded || s.rejected_line_count) scoreNote(host, "Puan dışı veya filtrelenmiş satırlar var.");
     return;
   }
   metrics(host, [[s.session_code + (approved ? " · Onaylı" : " · Taslak"),score.points == null ? "—" : score.points + "/100"],
@@ -94,7 +99,8 @@ function renderBatchScores() {
     const score = it.session?.score;
     row.disabled = !it.session;
     row.textContent = (it.code || "Sayfa "+(i+1))+" · "+(score ? (batchApproved(it) ? "Onaylı" : "Taslak")+" · "+
-      (score.points == null ? "Puan yok" : score.points+"/100")+" · "+score.correct+" doğru · "+score.wrong+" yanlış · "+score.excluded+" dışarıda" : BATCH_STATUS[it.state]);
+      (score.pending_review ? "Kontrol bekliyor" :
+        (score.points == null ? "Puan yok" : score.points+"/100")+" · "+score.correct+" doğru · "+score.wrong+" yanlış · "+score.excluded+" dışarıda") : BATCH_STATUS[it.state]);
     if (flags[i]) row.textContent += " · "+flags[i];
     row.onclick = () => batchOpen(i, filtered);
     host.append(row);
@@ -106,6 +112,7 @@ function reviewReason(it) {
   if (batchApproved(it) || ["waiting","reading"].includes(it.state)) return "";
   const s = it.session;
   if (!s?.score || !s.lines.length) return "Okuma kontrolü";
+  if (s.score.pending_review && s.comparison?.verification !== "match") return "Okuma kontrolü";
   if (s.comparison && s.comparison.status !== "agree") return "Puan kontrolü";
   if (s.score.mismatch) return "Soru uyuşmuyor";
   if (it.filteredLines || s.rejected_line_count) return "Filtrelenen satır";
@@ -117,7 +124,8 @@ function reviewReason(it) {
 
 function renderComparison(s, approved) {
   const box = $("aiResult"), gate = $("reviewGate"), check = $("verifyScore");
-  const c = !state.dirty && s?.comparison;
+  const pending = !state.dirty && s?.score?.pending_review;
+  const c = !state.dirty && (s?.comparison || (pending && {status:"unavailable", rows:[]}));
   $("scoreEvidence").hidden = !c || !state.previewUrl;
   $("scoreLines").textContent = c ? s.lines.join("\n") : "";
   const revision = c ? s.paper_id+"-"+s.version : "";
@@ -125,7 +133,7 @@ function renderComparison(s, approved) {
   box.dataset.revision = revision;
   box.replaceChildren();
   box.hidden = !c;
-  gate.hidden = !c || c.status === "agree" || approved || !s.lines.length;
+  gate.hidden = !c || (!pending && c.status === "agree") || approved || !s.lines.length;
   if (!c) return;
   const labels = {DOGRU:"Doğru",BELIRSIZ:"Belirsiz",YANLIS:"Yanlış"};
   const summary = {
@@ -135,12 +143,18 @@ function renderComparison(s, approved) {
     unavailable:"Okuma kaydı doğrulanamadı. İşlemi kontrol edin.",
     unaligned:"Öneriler sorularla eşleştirilemedi. İşlemi kontrol edin."
   };
-  box.className = c.status === "agree" ? "matched" : "review";
+  box.className = !pending && c.status === "agree" ? "matched" : "review";
   const title = document.createElement("strong");
   const points = n => n == null ? "puan yok" : n+"/100";
-  title.textContent = "Poimon AI önerisi · "+points(c.points)+"   /   Matematik motoru · "+points(s.score.points);
+  const checks = {
+    match:"İki okuma aynı. Fotoğraftaki her payı, paydayı ve tam kısmı karşılaştırın.",
+    different:"İki okuma farklı. Fotoğrafla karşılaştırıp hatalı satırları düzeltin.",
+    uncertain:"İkinci okumada rakamlar net değil. Satırları kontrol edin.",
+    unavailable:"İkinci okuma yapılamadı. Satırları kontrol edin."
+  };
+  title.textContent = pending ? (checks[c.verification] || "Fotoğraftaki rakamları kontrol edin.") : "Poimon AI önerisi · "+points(c.points)+"   /   Matematik motoru · "+points(s.score.points);
   box.append(title);
-  scoreNote(box,summary[c.status]);
+  if (!pending || c.status !== "agree") scoreNote(box,summary[c.status]);
   c.rows.forEach((row,i)=>{
     if (row.agree && row.ai === "DOGRU") return;
     const label = s.items[i]?.label || String(i+1);

@@ -158,7 +158,7 @@ def check_review_queue(browser, url):
         votes = {2: ["K1_0", "K1_0"], 4: ["K1_0","K2_0"], 6:["BELIRSIZ"],
                  7:["K1_0"], 8:["K2_0"]}.get(i, ["DOGRU_100"])
         route.fulfill(json={"status": "unreadable" if i == 9 else "ok",
-                            "reading_id": second_opinion.remember(lines,votes,i==50),
+                            "reading_id": second_opinion.remember(lines,votes,i==50,"match"),
                             "lines": lines, "rejected_line_count": int(i == 50)})
 
     def speed_up(route):
@@ -209,6 +209,13 @@ def check_review_queue(browser, url):
     p.click('[data-panel="sStats"]')
     p.uncheck("#reviewOnly")
     assert rows.count() == 50
+    rows.first.click()
+    p.click('#panel-s2 [data-go="s3"]')
+    assert "İki okuma aynı" in p.inner_text("#aiResult")
+    assert p.is_disabled("#quickApprove") and "100" not in p.inner_text("#paperScore")
+    p.check("#verifyScore")
+    p.click("#quickApprove")
+    p.locator("#paperScore").filter(has_text="100/100").wait_for()
     assert not errors, errors
     print("50 pages, optional rationale, review filter, navigation OK")
     p.context.close()

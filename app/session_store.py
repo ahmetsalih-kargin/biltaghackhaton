@@ -69,6 +69,14 @@ class Session:
         data["teacher_question"] = cards_data.teacher_question_for(pattern)
         data["printable"] = self.printable
         data["score"] = scoring.evaluate(self)
+        if self.input_channel == "photo" and self.approved_version != self.version:
+            if data["comparison"] and data["comparison"]["points"] == 100:
+                data["comparison"]["points"] = None
+            for row in (data["comparison"] or {}).get("rows", []):
+                if row["points"] == 100:
+                    row["points"] = None
+            if data["score"]["points"] == 100:
+                data["score"].update(points=None, pending_review=True)
         return data
 
 
@@ -225,7 +233,8 @@ def approve(code: str, version: int, card: str, quick: bool = False, reviewed: b
         if not s.lines:
             raise Invalid("Onaylanacak satır yok.")
         score = scoring.evaluate(s)
-        if s.comparison and s.comparison["status"] != "agree" and not reviewed:
+        if not reviewed and ((s.input_channel == "photo" and score["points"] == 100)
+                             or (s.comparison and s.comparison["status"] != "agree")):
             raise Invalid("Fotoğrafı ve matematik sonucunu karşılaştırıp kontrolü doğrulayın.")
         if quick:
             if card != "NONE" or s.rationale_outcome or s.approved_version is not None:

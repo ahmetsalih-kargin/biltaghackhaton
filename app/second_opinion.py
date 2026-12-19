@@ -13,13 +13,13 @@ def fingerprint(lines):
     return hashlib.sha256(json.dumps(lines).encode()).digest()
 
 
-def remember(lines, suggestions, rejected):
+def remember(lines, suggestions, rejected, verification=None):
     key = uuid.uuid4().hex
     with _lock:
         now = time.monotonic()
         while _pending and (len(_pending) >= 256 or next(iter(_pending.values()))[0] < now):
             del _pending[next(iter(_pending))]
-        _pending[key] = (now + 300, fingerprint(lines), tuple(suggestions), bool(rejected))
+        _pending[key] = (now + 300, fingerprint(lines), tuple(suggestions), bool(rejected), verification)
     return key
 
 
@@ -33,10 +33,10 @@ def compare(key, lines, diagnosis, items):
         record = _pending.pop(key, None)
     if not record or record[0] < time.monotonic() or record[1] != fingerprint(lines):
         return {"status": "unavailable", "points": None, "rows": []}
-    votes, rejected = record[2:]
+    votes, rejected, verification = record[2:]
     decisions = [it["diagnosis"] for it in items] or [diagnosis]
     if rejected or len(votes) != len(decisions):
-        return {"status": "unaligned", "points": None, "rows": []}
+        return {"status": "unaligned", "points": None, "rows": [], "verification": verification}
     rows = []
     for vote, decision in zip(votes, decisions):
         pattern, _, value = vote.partition("_")
@@ -45,4 +45,4 @@ def compare(key, lines, diagnosis, items):
     n = sum(row["points"] is not None for row in rows)
     total = sum(row["points"] or 0 for row in rows)
     return {"status": "agree" if all(row["agree"] for row in rows) else "disagree",
-            "points": (2*total+n)//(2*n) if n else None, "rows": rows}
+            "points": (2*total+n)//(2*n) if n else None, "rows": rows, "verification": verification}

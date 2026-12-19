@@ -48,6 +48,7 @@ const BATCH_STATUS = {
 
 function batchPatternText(s) {
   if (!s || !s.lines || !s.lines.length) return "";
+  if (s.score?.pending_review) return "Kontrol bekliyor";
   const p = s.diagnosis.pattern;
   const word = p === "DOGRU" ? "Doğru" : p === "BELIRSIZ" ? "Belirsiz" : p;
   const n = (s.items || []).length;
@@ -155,6 +156,7 @@ async function batchRun() {
     batch.nextRead = performance.now() + BATCH_GAP_MS;
     try {
       await batchReadOne(it, question);
+      if (it.session?.comparison?.verification) batch.nextRead += BATCH_GAP_MS;
     } catch (err) {
       it.state = "error";
       it.error = err && err.message ? err.message : "bilinmeyen hata";
