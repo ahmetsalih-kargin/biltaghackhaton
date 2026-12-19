@@ -1,5 +1,6 @@
 // KâğıtKöprü AI — öğretmen ekranı (sahibi: Ahmet)
-// Görsel yalnızca tarayıcı belleğinde küçültülür; canvas yeniden kodlaması EXIF/GPS bilgisini atar.
+// Görsel yalnızca tarayıcı belleğinde küçültülür; canvas yeniden kodlaması EXIF/GPS bilgisini atar,
+// tarayıcının kendi eklediği üstveri blokları da gönderilmeden silinir (stripJpegMetadata).
 // Sürüm/onay kilidi sunucuda tutulur; arayüz yalnızca sunucunun söylediğini gösterir.
 "use strict";
 
@@ -472,10 +473,39 @@ async function shrinkToJpeg(file) {
     canvas.height = Math.round(h * scale);
     canvas.getContext("2d").drawImage(src, 0, 0, canvas.width, canvas.height);
 
-    const blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", JPEG_QUALITY));
-    if (!blob) throw new Error("JPEG üretilemedi");
+    const encoded = await new Promise((res) => canvas.toBlob(res, "image/jpeg", JPEG_QUALITY));
+    if (!encoded) throw new Error("JPEG üretilemedi");
+    const blob = await stripJpegMetadata(encoded);
     return { blob, width: canvas.width, height: canvas.height, originalBytes: file.size };
   } finally { src.close?.(); }
+}
+
+// iPhone Safari, canvas'tan ürettiği JPEG'e kendi Exif (APP1) bloğunu ekler (konum yok;
+// renk alanı, piksel boyutu). Sunucu Exif içeren her görseli reddettiği için üstveri
+// segmentleri gönderilmeden önce silinir: APP1 (Exif/XMP), APP13 (IPTC), COM.
+// Görüntü verisi, APP0 (JFIF), APP2 (renk profili) ve APP14 (Adobe) olduğu gibi kalır.
+// Yapı beklenmedikse görsel değiştirilmez; sunucu kontrolü yine devrededir.
+async function stripJpegMetadata(blob) {
+  const src = new Uint8Array(await blob.arrayBuffer());
+  if (src.length < 4 || src[0] !== 0xff || src[1] !== 0xd8) return blob;
+  const parts = [src.subarray(0, 2)];
+  let i = 2;
+  let removed = 0;
+  while (i + 4 <= src.length) {
+    if (src[i] !== 0xff) return blob;
+    const marker = src[i + 1];
+    if (marker === 0xff) { i += 1; continue; } // dolgu baytı
+    if (marker === 0xda) { // SOS: buradan sonrası görüntü verisi
+      parts.push(src.subarray(i));
+      return removed ? new Blob(parts, { type: "image/jpeg" }) : blob;
+    }
+    const len = (src[i + 2] << 8) | src[i + 3];
+    if (len < 2 || i + 2 + len > src.length) return blob;
+    if (marker === 0xe1 || marker === 0xed || marker === 0xfe) removed += 1;
+    else parts.push(src.subarray(i, i + 2 + len));
+    i += 2 + len;
+  }
+  return blob; // SOS bulunamadı: dokunma
 }
 
 // ---------- Okuma ----------
