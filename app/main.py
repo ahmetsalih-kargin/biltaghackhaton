@@ -338,3 +338,9 @@ def results_page():
 def sheet_page():
     # Sayfa kabuktur; içerik /api/session/{code}/print üzerinden kilit kontrolüyle gelir.
     return FileResponse(ROOT / "static" / "sheet.html")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    # Tarayıcılar bu yolu kendiliğinden ister; 404 yerine marka simgesi (PNG) döner.
+    return FileResponse(ROOT / "static" / "brand" / "favicon-32.png", media_type="image/png")

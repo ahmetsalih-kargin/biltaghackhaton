@@ -23,3 +23,5 @@ desktop.ini
 
 # Marka simgeleri (Poimon) depoya girer
 !static/brand/*.png
+# Slayt için mimari şema (öğrenci verisi içermez)
+!demo/mimari.png

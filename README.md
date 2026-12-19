@@ -10,7 +10,7 @@
 
 ```mermaid
 flowchart LR
-    A["Öğrenci kâğıdı<br/>(cihazsız çözüm)"] --> B["1 · Fotoğraf<br/>(tarayıcıda 1024 px, EXIF silinir)<br/>veya elle giriş"]
+    A["Öğrenci kâğıdı<br/>(cihazsız çözüm)"] --> B["1 · Fotoğraf<br/>(tarayıcıda küçültülür, üstveri silinir)<br/>veya elle giriş"]
     B --> C["Gemini 3.1 Flash-Lite<br/>yalnızca satır okur (JSON şema)"]
     C --> D["İzinli karakter filtresi<br/>(kenar notu satıra girmez)"]
     D --> E["2 · Yan yana denetim<br/>düzenleme → sürüm +1, onay düşer"]
@@ -24,8 +24,9 @@ flowchart LR
 - **Yapay zekâ karar vermez:** Model yalnızca satır okur ve alıştırma önerir. Doğru/yanlış kararını ve cevabı `Fraction` verir, son söz öğretmenindir.
 - **Veri:** Ham görsel diske ve loga yazılmaz; oturumlar bellekte ve anonimdir (kod: harf + 2 rakam).
 - **İnternet yoksa:** Elle giriş, onay kilidi, çalışma yaprağı ve tahta modu çalışmaya devam eder.
+- **Soru uyumu:** Kurallar sonucu seçili soruya göre değerlendirir. Öğrencinin ilk satırındaki işlem seçili soruyla uyuşmuyorsa 3. adımda uyarı çıkar; işlem listedeyse "Soruyu … yap" düğmesi okunan satırları koruyarak oturumu doğru soruyla yeniden açar (fotoğraf yeniden çekilmez).
 
-Sahne akışı, kontrol listesi ve yedek plan: [`demo/DEMO.md`](demo/DEMO.md). Örnek yapraklar: [`demo/pdf/`](demo/pdf/).
+Sahne akışı, kontrol listesi ve yedek plan: [`demo/DEMO.md`](demo/DEMO.md). Örnek yapraklar: [`demo/pdf/`](demo/pdf/). Slayt için mimari şema: [`demo/mimari.svg`](demo/mimari.svg) / `demo/mimari.png`. Yedek demo videosu (çevrimdışı akış): [`demo/video/`](demo/video/).
 
 ## Kurulum (Windows, PowerShell)
 
@@ -44,7 +45,11 @@ Copy-Item .env.example .env   # sonra .env içine GEMINI_API_KEY yazın
 `start.ps1` sunucuyu `--host 0.0.0.0 --timeout-keep-alive 75` ile başlatır ve telefondan açılacak adresi yazar. Uzun keep-alive süresi gerekli: iPhone kamerası açıkken Safari bekleyen bağlantıyı tutar; sunucu bunu varsayılan 5 sn'de kapatırsa fotoğraf yüklemesi "Load failed" hatası verir. İstemci ayrıca ağ hatasında yüklemeyi bir kez yeniden dener.
 
 - Dizüstünde: `http://localhost:8000`
-- Telefondan (aynı hotspot): `http://<dizüstünün-IP-adresi>:8000` (IP için `ipconfig`). Windows Güvenlik Duvarı ilk açılışta izin isteyebilir; yalnızca **Özel ağ** için izin verin.
+- Telefondan: `http://<dizüstünün-IP-adresi>:8000` (IP için `ipconfig`). Windows Güvenlik Duvarı ilk açılışta izin isteyebilir; yalnızca **Özel ağ** için izin verin.
+
+**Doğrulanmış ağ düzeni (19 Aralık):** iPhone'da *Kişisel Erişim Noktası* açılır, dizüstü bu ağa bağlanır (adres genelde `172.20.10.x`). Windows ağı **Özel** tanımalıdır; güvenlik duvarı kuralı port 8000'i yalnızca özel ağda ve aynı alt ağdan açar, ortak ağlarda (ör. etkinlik Wi-Fi'si) kapalı tutar. Dizüstünün kendi Mobil Etkin Noktası bu makinede telefona IP adresi veremedi; kullanılmıyor.
+
+**iPhone fotoğrafı:** Safari, canvas'tan ürettiği JPEG'e kendi Exif bloğunu ekler (konum yok). Sunucu Exif içeren her görseli reddettiği için istemci gönderimden önce APP1 (Exif/XMP), APP13 (IPTC) ve yorum bloklarını siler (`stripJpegMetadata`); sunucudaki ret ikinci katman olarak kalır.
 
 ## İnternet kesilirse (sahne gösterisi)
 
@@ -92,6 +97,16 @@ Sunucu dizüstünde çalıştığı için **internet kesildiğinde dizüstündek
 - **Kota koruması:** Aynı anda en fazla 2, dakikada en fazla `GEMINI_MAX_PER_MIN` model çağrısı; aşılırsa beklemeden elle giriş / çevrimdışı yola düşülür.
 - **Entegrasyon güvencesi:** Rabia'nın fonksiyonları hata fırlatsa da sunucu çökmez; doğrulama ve cevap hesabında geçici kurallar ikinci güvence olarak her zaman uygulanır.
 - **CSV:** `eval/timing.csv`'ye yalnızca doğrulanmış kod/sayı/sabit değerler yazılır (formül enjeksiyonu yok).
+
+## Testler
+
+```powershell
+.venv\Scripts\python -m pytest -q          # 171 test (kurallar, güvenlik, öğretmen akışı, R12–R15 denetimleri)
+.venv\Scripts\python demo\record_demo.py   # çevrimdışı akışı gerçek hızda kaydeder (Gemini çağırmaz)
+.venv\Scripts\python demo\make_pdfs.py     # örnek A4 yaprakları yeniden üretir, tek sayfa kontrolü yapar
+```
+
+Ölçüm raporları `eval/` altındadır (R10–R15, Rabia). 30 kurmaca kâğıtlık sonuç `/results` ekranında görünür.
 
 ## Veri ilkeleri
 

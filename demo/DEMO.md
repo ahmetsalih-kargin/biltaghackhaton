@@ -46,6 +46,8 @@
 
 **Kısa sürede çekirdek:** M1 → M3 → M5 (+ M6).
 
+Ahmet'in modülleri için söylenecek cümleler ve kaynaklı rakamlar: [`KONUSMA_AHMET.md`](KONUSMA_AHMET.md). Slayt için mimari şema: [`mimari.png`](mimari.png).
+
 ## 3. Bir şey ters giderse
 
 | Durum | Ne yapılır? |
