@@ -92,12 +92,14 @@
           tarama sırasına göre geçici kod alır (T01, T02…). Her kâğıdı açıp satırları görselle karşılaştırın ve kararı tek tek verin.
           Görseller yalnızca bu sayfanın belleğinde tutulur; <strong>tarayıcının bilgisayara kaydettiği dosyaları işiniz bitince silin.</strong></p>
         <label class="file-btn secondary-file">
-          <input id="batchFiles" type="file" accept="image/jpeg,image/png" multiple aria-label="Taranmış sayfaları seç">
-          Taranmış sayfaları seç
+          <input id="batchFiles" type="file" accept="image/*" multiple aria-label="Taranmış sayfaları seç veya ekle">
+          Sayfa seç / ekle
         </label>
+        <p class="hint">Telefon bir seferde tek fotoğraf seçtiriyorsa sayfaları tek tek ekleyin; her seçim sıraya eklenir.</p>
         <div class="batch-bar">
           <p id="batchInfo" class="muted" aria-live="polite"></p>
           <button id="batchStop" type="button" class="ghost" hidden>Durdur</button>
+          <button id="batchClear" type="button" class="ghost" hidden>Sırayı temizle</button>
         </div>
         <ol id="batchList" class="batch-list" aria-label="İnceleme sırası"></ol>
       </details>

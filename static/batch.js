@@ -34,7 +34,8 @@ function renderBatch() {
     ? `${done}/${batch.items.length} sayfa işlendi · ${approved} karar onaylandı` + (batch.running ? " · okuma sürüyor…" : "")
     : "";
   $("batchStop").hidden = !batch.running;
-  $("batchFiles").disabled = batch.running;
+  $("batchClear").hidden = batch.running || !batch.items.length;
+  $("batchFiles").disabled = batch.items.length >= BATCH_MAX;  // Okuma sürerken de sayfa eklenebilir
   batch.items.forEach((it, i) => {
     const li = document.createElement("li");
     li.className = "batch-" + it.state;
@@ -57,12 +58,12 @@ function renderBatch() {
       open.addEventListener("click", () => batchOpen(i));
       actions.append(open);
     }
-    if (!batch.running && ["quota", "error", "unavailable"].includes(it.state) && it.blob) {
+    if (!batch.running && ["quota", "error", "unavailable"].includes(it.state) && (it.blob || it.file)) {
       const retry = document.createElement("button");
       retry.type = "button";
       retry.className = "ghost";
       retry.textContent = "Tekrar oku";
-      retry.addEventListener("click", () => batchRun([i]));
+      retry.addEventListener("click", () => { it.state = "waiting"; batchRun(); });
       actions.append(retry);
     }
     li.append(head, info, actions);
@@ -97,14 +98,15 @@ async function batchReadOne(it, question) {
   it.state = data.status in BATCH_STATUS ? data.status : "error";
 }
 
-async function batchRun(indexes) {
+// Sırada "bekliyor" durumundaki sayfaları okur; okuma sürerken eklenen sayfalar da aynı döngüde alınır.
+async function batchRun() {
   if (batch.running) return;
   batch.running = true;
   batch.stop = false;
   const question = $("question").value;
   renderBatch();
-  for (let k = 0; k < indexes.length && !batch.stop; k++) {
-    const it = batch.items[indexes[k]];
+  let it;
+  while (!batch.stop && (it = batch.items.find((x) => x.state === "waiting"))) {
     const t0 = performance.now();
     try {
       await batchReadOne(it, question);
@@ -113,20 +115,33 @@ async function batchRun(indexes) {
       it.error = err && err.message ? err.message : "bilinmeyen hata";
     }
     renderBatch();
+    const more = batch.items.some((x) => x.state === "waiting");
     const wait = BATCH_GAP_MS - (performance.now() - t0);
-    if (k < indexes.length - 1 && wait > 0 && !batch.stop) await new Promise((r) => setTimeout(r, wait));
+    if (more && wait > 0 && !batch.stop) await new Promise((r) => setTimeout(r, wait));
   }
   batch.running = false;
   renderBatch();
 }
 
-function batchStart(fileList) {
+// Her seçim sıraya EKLENİR (iPhone bazen tek fotoğraf seçtirir; sayfalar tek tek eklenebilir).
+function batchAdd(fileList) {
+  // Tür boş ya da farklı görünse de görsel olabilir (ör. iPhone); açılamazsa o sayfa "hata" olur.
+  const files = [...fileList].filter((f) => !f.type || f.type.startsWith("image/"));
+  if (!files.length) { showBanner("Görsel dosyası seçin (JPEG, PNG veya telefon fotoğrafı).", "err"); return; }
+  const room = BATCH_MAX - batch.items.length;
+  if (files.length > room) showBanner(`Sırada en fazla ${BATCH_MAX} sayfa olabilir; ${Math.max(0, room)} sayfa eklendi.`);
+  files.slice(0, Math.max(0, room)).forEach((f) => {
+    batch.items.push({ file: f, blob: null, name: f.name || "foto.jpg", code: batchCode(batch.items.length),
+      state: "waiting", session: null });
+  });
+  renderBatch();
+  batchRun();
+}
+
+function batchClear() {
   if (batch.running) return;
-  const files = [...fileList].filter((f) => /^image\/(jpeg|png)$/.test(f.type)).slice(0, BATCH_MAX);
-  if (!files.length) { showBanner("JPEG veya PNG sayfa seçin.", "err"); return; }
-  if (fileList.length > BATCH_MAX) showBanner(`Bir seferde en fazla ${BATCH_MAX} sayfa; ilk ${BATCH_MAX} sayfa alındı.`);
-  batch.items = files.map((f, i) => ({ file: f, blob: null, name: f.name, code: batchCode(i), state: "waiting", session: null }));
-  batchRun(batch.items.map((_, i) => i));
+  batch.items = [];
+  renderBatch();
 }
 
 // Kâğıdı ana akışta aç: satırlar, önizleme ve karar adımları sunucudaki güncel oturumdan gelir.
@@ -163,7 +178,8 @@ function batchSync(s) {
 
 $("batchFiles").addEventListener("change", (e) => {
   const files = e.target.files;
-  if (files && files.length) batchStart(files);
+  if (files && files.length) batchAdd(files);
   e.target.value = "";
 });
+$("batchClear").addEventListener("click", batchClear);
 $("batchStop").addEventListener("click", () => { batch.stop = true; $("batchInfo").textContent += " · durduruluyor…"; });
