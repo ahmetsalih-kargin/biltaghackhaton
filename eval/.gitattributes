@@ -1,2 +1,13 @@
 ground_truth.csv text eol=lf
 manifest_sha256.txt text eol=lf
+exercise_results.csv text eol=lf
+margin_pairs.csv text eol=lf
+print_checks.csv text eol=lf
+results.csv text eol=lf
+summary.json text eol=lf
+summary.md text eol=lf
+scan_after.json text eol=lf
+scan_during.json text eol=lf
+r11_calls.jsonl text eol=lf
+results_sha256.txt text eol=lf
+r11_inputs_sha256.txt text eol=lf

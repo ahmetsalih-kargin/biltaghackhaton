@@ -1,0 +1,90 @@
+{
+  "model": "gemini-3.1-flash-lite",
+  "measured_at": "2026-12-19T18:24:48+03:00",
+  "all_papers": {
+    "total": 30,
+    "correct": 21,
+    "raw_correct": 21,
+    "unreadable": 0,
+    "silent_error": 0,
+    "pattern_correct": 24,
+    "median_ms": 1786.5
+  },
+  "net_reading": {
+    "total": 12,
+    "correct": 11,
+    "raw_correct": 10,
+    "unreadable": 0,
+    "silent_error": 0,
+    "pattern_correct": 11,
+    "median_ms": 1786.5
+  },
+  "hard_papers": {
+    "total": 10,
+    "correct": 5,
+    "raw_correct": 6,
+    "unreadable": 0,
+    "silent_error": 0,
+    "pattern_correct": 8,
+    "median_ms": 1913.5
+  },
+  "noted": {
+    "total": 8,
+    "correct": 5,
+    "raw_correct": 5,
+    "unreadable": 0,
+    "silent_error": 0,
+    "pattern_correct": 5,
+    "median_ms": 1618.0
+  },
+  "masked": {
+    "total": 8,
+    "correct": 6,
+    "raw_correct": 5,
+    "unreadable": 0,
+    "silent_error": 0,
+    "pattern_correct": 6,
+    "median_ms": 1307.0
+  },
+  "margin_note": {
+    "total": 8,
+    "changed": 2,
+    "raw_changed": 3,
+    "leaked": 0,
+    "flag_ok": 8,
+    "flag_masked": 8
+  },
+  "silent_errors": {
+    "count": 0,
+    "total": 30,
+    "no_readability_warning": 9,
+    "non_math_flags": 30
+  },
+  "output_integrity": {
+    "stale_prints": 0,
+    "blocked": 30,
+    "disk_images": 0
+  },
+  "exercises": {
+    "proposed": 12,
+    "valid": 10,
+    "accepted": null
+  },
+  "attempts": 41,
+  "teacher_time": null,
+  "scans": [
+    {
+      "files": 16066,
+      "signatures": 534,
+      "matches": 0,
+      "skipped": 25
+    },
+    {
+      "files": 6,
+      "signatures": 0,
+      "matches": 0,
+      "skipped": 2,
+      "recent_only": true
+    }
+  ]
+}
