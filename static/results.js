@@ -74,7 +74,9 @@ function renderStats(st) {
 
 async function load() {
   try {
-    const r = await (await fetch("/api/results", { cache: "no-store" })).json();
+    const res = await fetch("/api/results", { cache: "no-store" });
+    if (res.status === 401) { location.href = "/pin"; return; }
+    const r = await res.json();
     renderBench(r.benchmark);
     renderTiming(r.timing);
     renderStats(r.session_stats);

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KâğıtKöprü AI — PIN</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top"><h1>KâğıtKöprü AI</h1></header>
+  <main>
+    <section class="card">
+      <h2>Bağlantı PIN'i</h2>
+      <p class="hint">PIN, dizüstündeki öğretmen ekranının sağ üstünde yazar.</p>
+      <form id="pinForm" class="row">
+        <label>PIN
+          <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" required>
+        </label>
+        <button type="submit">Bağlan</button>
+      </form>
+      <p id="pinMsg" class="muted"></p>
+    </section>
+  </main>
+  <script src="/static/pin.js"></script>
+</body>
+</html>

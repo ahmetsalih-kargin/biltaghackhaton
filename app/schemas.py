@@ -17,7 +17,7 @@ ReadStatus = Literal["ok", "unreadable", "quota", "unavailable", "not_configured
 class StartSession(BaseModel):
     session_code: str = Field(max_length=8)
     question_expr: str = Field(max_length=32)
-    photo_status: str | None = Field(default=None, max_length=20)
+    photo_status: Literal["ok", "unreadable", "quota", "unavailable", "not_configured"] | None = None
 
 
 class LinesUpdate(BaseModel):
@@ -44,6 +44,10 @@ class ExerciseChoice(BaseModel):
     index: int | None = None  # None: yapraktaki varsayılan soruya dön
 
 
+class PinRequest(BaseModel):
+    pin: str = Field(max_length=6)
+
+
 class TimingRecord(BaseModel):
     paper_id: str = Field(max_length=4)
     session_code: str = Field(max_length=4)
@@ -51,8 +55,9 @@ class TimingRecord(BaseModel):
     total_ms: int = Field(ge=0, le=3_600_000)
     read_ms: int | None = Field(default=None, ge=0, le=600_000)
     edit_count: int = Field(default=0, ge=0, le=10_000)
-    photo_status: str | None = Field(default=None, max_length=20)
-    card: str | None = Field(default=None, max_length=4)
+    # Serbest metin YOK: CSV'ye yazıldığı için (Excel formül enjeksiyonu "=..." engellenir)
+    photo_status: Literal["ok", "unreadable", "quota", "unavailable", "not_configured"] | None = None
+    card: Literal["K1", "K2", "K3", "NONE"] | None = None
     version: int = Field(default=0, ge=0)
 
 

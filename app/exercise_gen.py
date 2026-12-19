@@ -9,6 +9,7 @@
 import json
 import logging
 import random
+import re
 import time
 from fractions import Fraction
 from pathlib import Path
@@ -28,6 +29,10 @@ TARGETS = {
     "K2": "Toplam 1'i aşmasın. Küçük paydalı kesir (örn. yarım, üçte bir) büyük paydaya genişletilmeden toplanamasın.",
     "K3": "Toplam 1'den BÜYÜK olsun; sonuç tam sayılı kesir olarak da yazılabilsin.",
 }
+
+
+class _RateLimited(Exception):
+    pass
 
 
 class _Proposal(BaseModel):
@@ -66,9 +71,19 @@ def _same_pair(a: int, b: int, c: int, d: int, expr: str) -> bool:
     return sorted([f"{a}/{b}", f"{c}/{d}"]) == sorted(x.strip() for x in expr.split("+"))
 
 
+def _mentions(context: str, num: int, den: int) -> bool:
+    """Bağlamda kesir TAM olarak geçiyor mu? ('1/2', '11/24' içinde eşleşmez)."""
+    return re.search(rf"(?<!\d){num}\s*/\s*{den}(?!\d)", context) is not None
+
+
 def _check(p: dict, card: str, avoid: str = "") -> dict:
-    """Bir öneriyi doğrular; cevabı Fraction ile ekler."""
-    a, b, c, d, context = p["a"], p["b"], p["c"], p["d"], (p.get("context") or "").strip()
+    """Bir öneriyi doğrular; cevabı Fraction ile ekler. Bozuk girdi asla istisna fırlatmaz."""
+    try:
+        a, b, c, d = (int(p[k]) for k in ("a", "b", "c", "d"))
+    except (KeyError, TypeError, ValueError):
+        return {"a": 0, "b": 0, "c": 0, "d": 0, "expr": "?", "context": "", "valid": False,
+                "reason": "Öneri eksik veya bozuk."}
+    context = str(p.get("context") or "").strip()[:200]
     ok, reason = engine_bridge.validate_exercise(a, b, c, d, card)
     if ok and avoid and _same_pair(a, b, c, d, avoid):
         ok, reason = False, "Öğrencinin çözdüğü soruyla aynı."
@@ -76,7 +91,7 @@ def _check(p: dict, card: str, avoid: str = "") -> dict:
         text_ok, found = engine_bridge.check_student_text(context)
         if not text_ok:
             ok, reason = False, "Bağlam metni uygun değil: " + ", ".join(found)
-        elif f"{a}/{b}" not in context.replace(" ", "") or f"{c}/{d}" not in context.replace(" ", ""):
+        elif not (_mentions(context, a, b) and _mentions(context, c, d)):
             ok, reason = False, "Bağlamdaki kesirler işlemle uyuşmuyor."
     out = {"a": a, "b": b, "c": c, "d": d, "expr": f"{a}/{b} + {c}/{d}", "context": context,
            "valid": ok, "reason": reason}
@@ -93,8 +108,8 @@ def _offline(card: str, seed: str, avoid: str) -> list[dict]:
     if BANK_PATH.exists():
         try:
             bank = json.loads(BANK_PATH.read_text(encoding="utf-8"))
-            pool = [dict(q, context=q.get("context", "")) for q in bank.get(card, [])]
-        except (ValueError, OSError, AttributeError):
+            pool = [dict(q, context=q.get("context", "")) for q in bank.get(card, []) if isinstance(q, dict)]
+        except (ValueError, OSError, AttributeError, TypeError):
             log.warning("question_bank.json okunamadı; kurallardan üretiliyor")
     if not pool:
         dens = range(2, 13)
@@ -105,7 +120,7 @@ def _offline(card: str, seed: str, avoid: str) -> list[dict]:
     out, seen = [], set()
     for p in pool:
         checked = _check(p, card, avoid)
-        key = frozenset([(p["a"], p["b"]), (p["c"], p["d"])])
+        key = frozenset([(checked["a"], checked["b"]), (checked["c"], checked["d"])])
         if checked["valid"] and key not in seen:
             seen.add(key)
             out.append(checked)
@@ -124,18 +139,23 @@ def propose(card: str, session_code: str, avoid_expr: str) -> dict:
         from google.genai import errors
 
         try:
-            response = vlm_reader._get_client().models.generate_content(
-                model=vlm_reader._model(),
-                contents=[_prompt(card, avoid_expr)],
-                config={
-                    "response_mime_type": "application/json",
-                    "response_json_schema": _Proposals.model_json_schema(),
-                },
-            )
+            with vlm_reader.call_slot() as slot:
+                if slot is None:
+                    raise _RateLimited()
+                response = vlm_reader._get_client().models.generate_content(
+                    model=vlm_reader._model(),
+                    contents=[_prompt(card, avoid_expr)],
+                    config={
+                        "response_mime_type": "application/json",
+                        "response_json_schema": _Proposals.model_json_schema(),
+                    },
+                )
             parsed = _Proposals.model_validate_json(response.text or "")
             proposals = [dict(_check(p.model_dump(), card, avoid_expr), source="gemini")
                          for p in parsed.exercises[:N_PROPOSALS]]
             source = "gemini"
+        except _RateLimited:
+            message = "Çok sık istek; çevrimdışı sorular kullanıldı."
         except errors.APIError as exc:
             message = "Kota doldu; çevrimdışı sorular kullanıldı." if exc.code == 429 else f"Model hatası ({exc.code}); çevrimdışı sorular kullanıldı."
         except ValidationError:

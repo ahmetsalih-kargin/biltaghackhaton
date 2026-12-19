@@ -58,6 +58,16 @@ Sunucu dizüstünde çalıştığı için **internet kesildiğinde dizüstündek
 
 `app/engine_bridge.py`, Rabia'nın fonksiyonları yazılana kadar aynı imzalı geçici sürümleri kullanır. Gerçek fonksiyon eklendiğinde otomatik olarak ona geçer. Geçici `diagnose` teşhis uydurmaz: her zaman `BELIRSIZ` döner ve kartı öğretmen seçer. Rabia `app/fraction_engine.py` içine `diagnose(question_expr, lines)` yazdığında (plan §8.2) gerçek teşhis devreye girer.
 
+## Yerel ağ güvenliği (`app/access.py`)
+
+- **Telefon PIN'i:** Dizüstünün kendisi dışındaki her cihaz önce 6 haneli PIN girer (`/pin`). PIN, dizüstü ekranının sağ üstünde ve sunucu konsolunda görünür; `.env` içindeki `ACCESS_PIN` ile sabitlenir. Çerez HttpOnly + SameSite=Strict. Hatalı deneme: IP başına 5, toplam 30 / 5 dakika.
+- **CSRF:** Durum değiştiren her API isteği `X-KK-Client: 1` başlığı ister; başka bir web sitesi tarayıcı üzerinden demoyu sıfırlayamaz.
+- **DNS rebinding:** Host başlığı yalnızca `localhost` veya IP adresi olabilir.
+- **Önbellek:** `/api` yanıtları `no-store`: öğrenci satırları tarayıcının diskine yazılmaz.
+- **Kota koruması:** Aynı anda en fazla 2, dakikada en fazla `GEMINI_MAX_PER_MIN` model çağrısı; aşılırsa beklemeden elle giriş / çevrimdışı yola düşülür.
+- **Entegrasyon güvencesi:** Rabia'nın fonksiyonları hata fırlatsa da sunucu çökmez; doğrulama ve cevap hesabında geçici kurallar ikinci güvence olarak her zaman uygulanır.
+- **CSV:** `eval/timing.csv`'ye yalnızca doğrulanmış kod/sayı/sabit değerler yazılır (formül enjeksiyonu yok).
+
 ## Veri ilkeleri
 
 - Ham görsel diske ve loga yazılmaz; loglarda yalnızca sayılar tutulur.

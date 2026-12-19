@@ -118,6 +118,7 @@ async function load() {
     showLocked("Sunucuya ulaşılamadı.");
     return;
   }
+  if (res.status === 401) { location.href = "/pin"; return; }
   if (!res.ok) {
     showLocked(body.detail || `Hata ${res.status}`);
     return;

@@ -7,17 +7,19 @@ import logging
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, Query, Request
-from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
-
-from app import cards_data, engine_bridge, exercise_gen, netcheck, results, session_store, timing, vlm_reader
-from app.schemas import (Approval, ExerciseChoice, ExerciseRequest, LinesUpdate, RationaleUpdate,
-                         ReadResponse, StartSession, TimingRecord)
 
 ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(ROOT / ".env")
+load_dotenv(ROOT / ".env")  # Modüller içe aktarılmadan ÖNCE (access.py ACCESS_PIN'i açılışta okur)
+
+from fastapi import FastAPI, Query, Request  # noqa: E402
+from fastapi.concurrency import run_in_threadpool  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+
+from app import (access, cards_data, engine_bridge, exercise_gen, netcheck, results,  # noqa: E402
+                 session_store, timing, vlm_reader)
+from app.schemas import (Approval, ExerciseChoice, ExerciseRequest, LinesUpdate, PinRequest,  # noqa: E402
+                         RationaleUpdate, ReadResponse, StartSession, TimingRecord)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("kagitkopru")
@@ -30,22 +32,36 @@ ALLOWED_TYPES = {"image/jpeg", "image/png"}
 app = FastAPI(title="KâğıtKöprü AI", docs_url=None, redoc_url=None)
 
 
-@app.middleware("http")
-async def no_cache(request: Request, call_next):
-    # Geliştirme sırasında telefon/tarayıcı eski JS/CSS'i göstermesin.
-    response = await call_next(request)
-    response.headers["Cache-Control"] = "no-cache"
-    return response
+# Host kontrolü, CSRF başlığı, LAN PIN'i, no-store (app/access.py)
+app.middleware("http")(access.guard)
+log.info("Telefon bağlantı PIN'i: %s (dizüstü ekranının sağ üstünde de görünür)", access.current_pin())
 
 
 def _error(status_code: int, message: str) -> JSONResponse:
     return JSONResponse(status_code=status_code, content={"detail": message})
 
 
+@app.get("/pin")
+def pin_page():
+    return FileResponse(ROOT / "static" / "pin.html")
+
+
+@app.post("/api/pin")
+def submit_pin(request: Request, body: PinRequest):
+    ok, message = access.check_pin(request, body.pin)
+    if not ok:
+        return _error(429 if "deneme" in message else 401, message)
+    response = JSONResponse(content={"ok": True})
+    access.set_auth_cookie(response)
+    return response
+
+
 @app.get("/api/health")
-def health(probe: bool = False):
+def health(request: Request, probe: bool = False):
     # probe=1: Gemini sunucusuna TCP yoklaması (API çağrısı yok, kota harcamaz)
     return {
+        # PIN yalnızca dizüstünün kendi ekranına gösterilir
+        "access_pin": access.current_pin() if access.is_loopback(request) else None,
         "internet": netcheck.internet_ok() if probe else None,
         "vlm_configured": vlm_reader.is_configured(),
         "model": vlm_reader._model(),
@@ -109,10 +125,11 @@ async def read_image(
 # ---------- Oturum, sürüm ve onay kilidi (A5) ----------
 
 def _session_call(fn, *args):
+    """session_store fonksiyonları kilit içinde alınmış anlık görüntü (dict) döndürür."""
     try:
-        return fn(*args).public()
+        return fn(*args)
     except session_store.Conflict as exc:
-        return JSONResponse(status_code=409, content={"detail": str(exc), "session": exc.session.public()})
+        return JSONResponse(status_code=409, content={"detail": str(exc), "session": exc.session})
     except session_store.Invalid as exc:
         return _error(400, str(exc))
     except KeyError:
@@ -172,7 +189,7 @@ async def propose_exercises(code: str, body: ExerciseRequest):
     try:
         card, question = session_store.exercise_context(code, body.version)
     except session_store.Conflict as exc:
-        return JSONResponse(status_code=409, content={"detail": str(exc), "session": exc.session.public()})
+        return JSONResponse(status_code=409, content={"detail": str(exc), "session": exc.session})
     except session_store.Invalid as exc:
         return _error(400, str(exc))
     except KeyError:
@@ -197,8 +214,9 @@ def print_sheet(code: str, version: int = Query(..., ge=0)):
     try:
         return session_store.printable_payload(code, version)
     except session_store.Conflict as exc:
-        log.info("print BLOCKED session=%s requested=%d current=%d", exc.session.session_code, version, exc.session.version)
-        return JSONResponse(status_code=409, content={"detail": str(exc), "session": exc.session.public()})
+        log.info("print BLOCKED session=%s requested=%d current=%d",
+                 exc.session["session_code"], version, exc.session["version"])
+        return JSONResponse(status_code=409, content={"detail": str(exc), "session": exc.session})
     except session_store.Invalid as exc:
         return _error(400, str(exc))
     except KeyError:

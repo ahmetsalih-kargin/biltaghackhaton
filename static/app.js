@@ -47,11 +47,10 @@ function bumpVersion() {
 async function api(method, url, body) {
   let res;
   try {
-    res = await fetch(url, {
-      method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
-    });
+    const headers = { "X-KK-Client": "1" };  // Sunucu bu başlığı ister (başka sitelerden CSRF engeli)
+    if (body) headers["Content-Type"] = "application/json";
+    res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    if (res.status === 401) { location.href = "/pin"; return { ok: false, status: 401, data: { detail: "PIN gerekli." } }; }
   } catch {
     // Ağ hatası: çağıranlar normal hata yolundan uyarı gösterir
     return { ok: false, status: 0, data: { detail: "Sunucuya ulaşılamıyor. Dizüstündeki sunucunun çalıştığını ve aynı ağda olduğunuzu kontrol edin." } };
@@ -439,9 +438,10 @@ async function readPhoto(file) {
   try {
     const res = await fetch(`/api/read?request_version=${version}`, {
       method: "POST",
-      headers: { "Content-Type": "image/jpeg" },
+      headers: { "Content-Type": "image/jpeg", "X-KK-Client": "1" },
       body: shrunk.blob,
     });
+    if (res.status === 401) { location.href = "/pin"; return; }
     data = await res.json();
     if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
   } catch (err) {
@@ -670,6 +670,7 @@ async function checkHealth() {
   let h;
   try {
     const res = await fetch("/api/health?probe=1", { cache: "no-store" });
+    if (res.status === 401) { location.href = "/pin"; return; }
     h = await res.json();
   } catch {
     pill.textContent = "Sunucuya ulaşılamıyor";
@@ -677,8 +678,11 @@ async function checkHealth() {
     setNetBand("err", "Sunucuya ulaşılamıyor. Dizüstü ile aynı ağda olduğunuzu kontrol edin; demoyu dizüstünde (localhost) sürdürebilirsiniz.");
     return;
   }
+  // PIN yalnızca dizüstünün kendi ekranında görünür (sunucu loopback dışına göndermez)
+  $("pinLabel").hidden = !h.access_pin;
+  $("pinLabel").textContent = h.access_pin ? `Telefon PIN: ${h.access_pin}` : "";
   if (!state.config) {  // Açılışta sunucu yoksa yapılandırmayı şimdi al
-    try { state.config = await (await fetch("/api/config")).json(); renderDecision(); } catch { /* sonraki turda */ }
+    try { const rc = await fetch("/api/config"); if (rc.ok) { state.config = await rc.json(); renderDecision(); } } catch { /* sonraki turda */ }
   }
   if (!h.vlm_configured) {
     pill.textContent = "Gemini anahtarı yok · elle giriş";
@@ -709,7 +713,8 @@ $("resetDemo").addEventListener("click", async () => {
 
 (async () => {
   try {
-    state.config = await (await fetch("/api/config")).json();
+    const rc = await fetch("/api/config");
+    if (rc.ok) state.config = await rc.json();
   } catch { /* checkHealth bandı gösterir */ }
   await checkHealth();
   renderDecision();

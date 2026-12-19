@@ -21,7 +21,8 @@ class Conflict(Exception):
 
     def __init__(self, message: str, session: "Session"):
         super().__init__(message)
-        self.session = session
+        # Kilit içinde fırlatılır: anlık görüntü burada alınır (kilit dışında yarım durum okunmaz)
+        self.session = session.public()
 
 
 class Invalid(Exception):
@@ -83,7 +84,7 @@ def _get(code: str) -> Session:
     return session
 
 
-def start(code: str, question_expr: str, photo_status: str | None = None) -> Session:
+def start(code: str, question_expr: str, photo_status: str | None = None) -> dict:
     code = _check_code(code)
     if question_expr not in cards_data.QUESTIONS:
         raise Invalid("Bu soru desteklenen soru ailesinde değil.")
@@ -95,33 +96,35 @@ def start(code: str, question_expr: str, photo_status: str | None = None) -> Ses
         session = Session(session_code=code, question_expr=question_expr, photo_status=photo_status)
         session.diagnosis = engine_bridge.diagnose(question_expr, [])
         _sessions[code] = session
-        _decisions.pop(code, None)  # Aynı kodla yeni çözüm: eski karar sayılmaz  # Aynı kod yeniden başlarsa eski oturum tamamen silinir
-        return session
+        _decisions.pop(code, None)  # Aynı kodla yeni çözüm: eski oturum ve karar tamamen silinir
+        return session.public()
 
 
-def get(code: str) -> Session:
+def get(code: str) -> dict:
     with _lock:
-        return _get(code)
+        return _get(code).public()
 
 
-def set_lines(code: str, raw_lines: list[str], input_channel: str) -> Session:
+def set_lines(code: str, raw_lines: list[str], input_channel: str) -> dict:
     if input_channel not in ("photo", "manual"):
         raise Invalid("input_channel photo veya manual olmalı.")
     accepted, rejected = engine_bridge.sanitize_lines(raw_lines)
     with _lock:
         s = _get(code)
+        # Teşhis, oturum DEĞİŞMEDEN önce hesaplanır: hata olursa yarım güncelleme kalmaz
+        diagnosis = engine_bridge.diagnose(s.question_expr, accepted)
         s.version += 1
         s.lines = accepted
         s.rejected_line_count = len(rejected)
         s.input_channel = input_channel
-        s.diagnosis = engine_bridge.diagnose(s.question_expr, accepted)
+        s.diagnosis = diagnosis
         # Her düzenleme eski kararı düşürür (sayaçtan da)
         s.rationale_outcome = None
         s.approved_version = None
         s.selected_card = None
         _clear_exercise(s)
         _decisions.pop(s.session_code, None)
-        return s
+        return s.public()  # Anlık görüntü kilit İÇİNDE alınır
 
 
 def _clear_exercise(s: Session) -> None:
@@ -135,7 +138,7 @@ def _require_current(s: Session, version: int, action: str) -> None:
         raise Conflict(f"Sürüm {version} eski; güncel sürüm {s.version}. {action} yeniden yapılmalı.", s)
 
 
-def set_rationale(code: str, version: int, outcome: str) -> Session:
+def set_rationale(code: str, version: int, outcome: str) -> dict:
     if outcome not in cards_data.RATIONALE_OUTCOMES:
         raise Invalid("Bilinmeyen gerekçe.")
     with _lock:
@@ -146,10 +149,10 @@ def set_rationale(code: str, version: int, outcome: str) -> Session:
         s.selected_card = None
         _clear_exercise(s)
         _decisions.pop(s.session_code, None)
-        return s
+        return s.public()  # Anlık görüntü kilit İÇİNDE alınır
 
 
-def approve(code: str, version: int, card: str) -> Session:
+def approve(code: str, version: int, card: str) -> dict:
     if card not in cards_data.CARD_CHOICES:
         raise Invalid("Kart K1, K2, K3 veya NONE olmalı.")
     with _lock:
@@ -170,7 +173,7 @@ def approve(code: str, version: int, card: str) -> Session:
             "input_channel": s.input_channel,
             "photo_failed": s.photo_status in PHOTO_FAILED,
         }
-        return s
+        return s.public()  # Anlık görüntü kilit İÇİNDE alınır
 
 
 def _require_approved_sheet(s: Session, version: int) -> None:
@@ -189,7 +192,7 @@ def exercise_context(code: str, version: int) -> tuple[str, str]:
         return s.selected_card, s.question_expr
 
 
-def store_proposals(code: str, version: int, valid_proposals: list[dict]) -> Session:
+def store_proposals(code: str, version: int, valid_proposals: list[dict]) -> dict:
     """Model çağrısı sürerken satır değiştiyse öneriler atılır (409)."""
     with _lock:
         s = _get(code)
@@ -197,20 +200,20 @@ def store_proposals(code: str, version: int, valid_proposals: list[dict]) -> Ses
         s.exercise_proposals = valid_proposals
         s.proposals_version = version
         s.chosen_exercise = None
-        return s
+        return s.public()  # Anlık görüntü kilit İÇİNDE alınır
 
 
-def choose_exercise(code: str, version: int, index: int | None) -> Session:
+def choose_exercise(code: str, version: int, index: int | None) -> dict:
     with _lock:
         s = _get(code)
         _require_approved_sheet(s, version)
         if index is None:
             s.chosen_exercise = None  # Yapraktaki varsayılan soruya dön
-            return s
+            return s.public()
         if s.proposals_version != version or not 0 <= index < len(s.exercise_proposals):
             raise Invalid("Geçerli bir öneri seçin.")
         s.chosen_exercise = s.exercise_proposals[index]
-        return s
+        return s.public()  # Anlık görüntü kilit İÇİNDE alınır
 
 
 def _apply_exercise(sections: list[dict], key: list[str], ex: dict) -> tuple[list[dict], list[str]]:

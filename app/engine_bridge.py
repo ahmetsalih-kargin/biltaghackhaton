@@ -4,7 +4,20 @@ Plan §8.2: Rabia'nın fonksiyonları hazır olana kadar aynı imzalı GEÇİCİ
 kullanılır. Rabia app/security_guard.py veya app/fraction_engine.py içine gerçek
 fonksiyonu yazdığı anda bu köprü otomatik olarak onu kullanır; burada değişiklik gerekmez.
 """
+import logging
 import re
+
+log = logging.getLogger("kagitkopru.bridge")
+
+
+def _safe(name: str, fn, fallback, *args):
+    """Rabia'nın fonksiyonu hata fırlatırsa demo çökmesin: logla, güvenli geçici sürüme düş."""
+    try:
+        return fn(*args)
+    except Exception as exc:  # noqa: BLE001 — entegrasyon sınırı bilerek geniş
+        log.error("%s hata verdi (%s); geçici sürüm kullanıldı", name, type(exc).__name__)
+        return fallback(*args)
+
 
 try:  # Rabia'nın dosyaları henüz yoksa sorun değil
     from app import security_guard as _sg
@@ -34,7 +47,19 @@ def _stub_sanitize_lines(raw_lines: list[str]) -> tuple[list[str], list[str]]:
 
 def sanitize_lines(raw_lines: list[str]) -> tuple[list[str], list[str]]:
     fn = getattr(_sg, "sanitize_lines", None)
-    return fn(raw_lines) if fn else _stub_sanitize_lines(raw_lines)
+    if fn is None:
+        return _stub_sanitize_lines(raw_lines)
+    result = _safe("sanitize_lines", fn, _stub_sanitize_lines, raw_lines)
+    try:
+        accepted, rejected = result
+        if all(isinstance(x, str) for x in accepted) and isinstance(rejected, (list, tuple)):
+            # Rabia'nın filtresi geçirse bile geçici izinli-karakter kuralı da uygulanır (iki kat güvence)
+            acc2, rej2 = _stub_sanitize_lines(list(accepted))
+            return acc2, list(rejected) + rej2
+    except (TypeError, ValueError):
+        pass
+    log.error("sanitize_lines beklenmeyen biçim döndürdü; geçici sürüm kullanıldı")
+    return _stub_sanitize_lines(raw_lines)
 
 
 def using_stub() -> bool:
@@ -81,19 +106,34 @@ def _stub_check_student_text(text: str) -> tuple[bool, list[str]]:
 
 
 def validate_exercise(a: int, b: int, c: int, d: int, pattern: str) -> tuple[bool, str]:
+    # Rabia'nın doğrulayıcısı ne derse desin, geçici kural her zaman da uygulanır (iki kat güvence):
+    # sıfır payda veya 12'den büyük sayı hiçbir durumda öğrenciye gitmez.
+    ok, reason = _stub_validate_exercise(a, b, c, d, pattern)
     fn = getattr(_fe, "validate_exercise", None)
-    return fn(a, b, c, d, pattern) if fn else _stub_validate_exercise(a, b, c, d, pattern)
+    if not ok or fn is None:
+        return ok, reason
+    return _safe("validate_exercise", fn, lambda *_: (False, "Doğrulayıcı hata verdi."), a, b, c, d, pattern)
 
 
 def check_student_text(text: str) -> tuple[bool, list[str]]:
+    ok, found = _stub_check_student_text(text)
     fn = getattr(_sg, "check_student_text", None)
-    return fn(text) if fn else _stub_check_student_text(text)
+    if not ok or fn is None:
+        return ok, found
+    return _safe("check_student_text", fn, lambda *_: (False, ["metin denetimi hata verdi"]), text)
 
 
 def correct_sum(a: int, b: int, c: int, d: int) -> Fraction:
     """Cevabı HER ZAMAN kural tarafı hesaplar; modelin cevabı kullanılmaz."""
+    expected = Fraction(a, b) + Fraction(c, d)
     fn = getattr(_fe, "correct_sum", None)
-    return fn(a, b, c, d) if fn else Fraction(a, b) + Fraction(c, d)
+    if fn is None:
+        return expected
+    got = _safe("correct_sum", fn, lambda *_: expected, a, b, c, d)
+    if got != expected:  # Öğrenciye yanlış cevap anahtarı gitmesin
+        log.error("correct_sum beklenenden farklı sonuç verdi; Fraction sonucu kullanıldı")
+        return expected
+    return got
 
 
 def diagnose(question_expr: str, lines: list[str]) -> dict:
@@ -106,10 +146,19 @@ def diagnose(question_expr: str, lines: list[str]) -> dict:
         reason = ("Satır yok." if not lines
                   else "Kural motoru henüz bağlanmadı; kartı öğretmen seçer.")
         return {"pattern": "BELIRSIZ", "reason": reason, "final_value": None, "engine": "stub"}
-    d = fn(question_expr, lines)
+    try:
+        d = fn(question_expr, lines)
+    except Exception as exc:  # noqa: BLE001
+        log.error("diagnose hata verdi (%s); BELIRSIZ döndü", type(exc).__name__)
+        return {"pattern": "BELIRSIZ", "reason": "Kural motoru bu satırları işleyemedi; kartı öğretmen seçer.",
+                "final_value": None, "engine": "fraction_engine_error"}
+    pattern = getattr(d, "pattern", "BELIRSIZ")
+    if pattern not in ("K1", "K2", "K3", "DOGRU", "BELIRSIZ"):
+        pattern = "BELIRSIZ"
+    final_value = getattr(d, "final_value", None)
     return {
-        "pattern": getattr(d, "pattern", "BELIRSIZ"),
-        "reason": getattr(d, "reason", ""),
-        "final_value": getattr(d, "final_value", None),
+        "pattern": pattern,
+        "reason": str(getattr(d, "reason", ""))[:200],
+        "final_value": None if final_value is None else str(final_value)[:32],
         "engine": "fraction_engine",
     }

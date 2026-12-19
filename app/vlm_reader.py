@@ -6,7 +6,9 @@
 """
 import logging
 import os
+import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from pydantic import ValidationError
@@ -37,6 +39,42 @@ class VlmOutcome:
 
 
 _client = None
+
+# ---------- Çağrı sınırı: çift tıklama / ağdaki başka cihaz ücretsiz kotayı tüketemesin ----------
+_MAX_CONCURRENT = 2
+_slots = threading.BoundedSemaphore(_MAX_CONCURRENT)
+_calls_lock = threading.Lock()
+_recent_calls: list[float] = []
+
+
+def _max_per_min() -> int:
+    try:
+        return max(1, int(os.getenv("GEMINI_MAX_PER_MIN", "12")))
+    except ValueError:
+        return 12
+
+
+@contextmanager
+def call_slot():
+    """Model çağrısı izni: aynı anda en fazla 2, dakikada en fazla GEMINI_MAX_PER_MIN.
+
+    İzin yoksa None verir; çağıran elle giriş / çevrimdışı yola düşer (bekleme yok).
+    """
+    if not _slots.acquire(blocking=False):
+        yield None
+        return
+    try:
+        now = time.monotonic()
+        with _calls_lock:
+            _recent_calls[:] = [t for t in _recent_calls if now - t < 60]
+            if len(_recent_calls) >= _max_per_min():
+                allowed = False
+            else:
+                _recent_calls.append(now)
+                allowed = True
+        yield True if allowed else None
+    finally:
+        _slots.release()
 
 
 def _model() -> str:
@@ -74,14 +112,18 @@ def read_lines(image: bytes, mime_type: str) -> VlmOutcome:
 
     started = time.perf_counter()
     try:
-        response = _get_client().models.generate_content(
-            model=model,
-            contents=[types.Part.from_bytes(data=image, mime_type=mime_type), PROMPT],
-            config={
-                "response_mime_type": "application/json",
-                "response_json_schema": VlmResult.model_json_schema(),
-            },
-        )
+        with call_slot() as slot:
+            if slot is None:
+                log.warning("Görsel okuma yerel çağrı sınırına takıldı")
+                return VlmOutcome("quota", None, model, 0, "Çok sık okuma isteği; birkaç saniye sonra deneyin veya elle girin.")
+            response = _get_client().models.generate_content(
+                model=model,
+                contents=[types.Part.from_bytes(data=image, mime_type=mime_type), PROMPT],
+                config={
+                    "response_mime_type": "application/json",
+                    "response_json_schema": VlmResult.model_json_schema(),
+                },
+            )
         elapsed = int((time.perf_counter() - started) * 1000)
     except errors.APIError as exc:
         elapsed = int((time.perf_counter() - started) * 1000)
