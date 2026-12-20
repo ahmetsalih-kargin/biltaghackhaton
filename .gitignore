@@ -25,3 +25,5 @@ desktop.ini
 !static/brand/*.png
 # Slayt için mimari şema (öğrenci verisi içermez)
 !demo/mimari.png
+# README için uygulama ekran görüntüleri (gerçek el yazısı veya öğrenci verisi yok)
+!docs/gorseller/*.jpg

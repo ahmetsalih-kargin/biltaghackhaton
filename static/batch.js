@@ -1,4 +1,4 @@
-// Toplu tarama (deneme) — sahibi: Ahmet. Yol haritası: demo/YOL_HARITASI.md §1.
+// Toplu tarama (deneme) — sahibi: Ahmet. Yol haritası: docs/yol_haritasi.md §1.
 // Okulun tarayıcısının kaydettiği sayfalar sırayla okunur ve bir inceleme sırası oluşur.
 // Karar OTOMATİK DEĞİLDİR: öğretmen her kâğıdı açıp mevcut akışla (karşılaştırma, gerekçe, onay) onaylar.
 // Sunucuda yeni uç nokta yok; app.js'teki küçültme, üstveri silme, okuma ve oturum işlevleri kullanılır.

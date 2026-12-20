@@ -1,10 +1,10 @@
-"""Örnek çalışma yaprağı PDF'lerini üretir (sahibi: Ahmet). A11 / jüri baskı paketi.
+"""Örnek çalışma yaprağı PDF'lerini üretir.
 
 Kullanım (proje kökünden):
     .venv\\Scripts\\python demo\\make_pdfs.py
 
 - Ayrı bir portta (8765) geçici sunucu açar; Gemini çağrısı YAPMAZ (anahtar boş verilir).
-- K1, K2, K3 için kurmaca onaylı oturum oluşturur, öğrenci sayfası + öğretmen anahtarını
+- K1–K8 için kurmaca onaylı oturum oluşturur, öğrenci sayfası + öğretmen anahtarını
   Microsoft Edge (headless) ile A4 PDF'e basar: demo/pdf/
 - Sayfa sayısını kontrol eder (her PDF tek sayfa olmalı).
 """
@@ -29,6 +29,11 @@ CASES = [
     ("D01", "3/4 + 1/2", "3/4 + 1/2 = 4/6", "K1"),
     ("D02", "1/2 + 1/4", "1/2 + 1/4 = 1/4 + 1/4 = 2/4", "K2"),
     ("D03", "3/4 + 1/2", "3/4 + 1/2 = 5/4 = 1/4", "K3"),
+    ("D04", "auto", "3/4 - 1/2 = 2/2", "K4"),
+    ("D05", "auto", "1 1/4 + 2 1/2 = 3/4", "K5"),
+    ("D06", "auto", "3 x 2/5 = 6/15", "K6"),
+    ("D07", "auto", "2/3 : 4/5 = 8/15", "K7"),
+    ("D08", "auto", "1/5 + 2/5 + 1/5 = 3/5", "K8"),
 ]
 
 
