@@ -50,7 +50,7 @@ function batchPatternText(s) {
   if (!s || !s.lines || !s.lines.length) return "";
   if (s.score?.pending_review) return "Kontrol bekliyor";
   const p = s.diagnosis.pattern;
-  const word = p === "DOGRU" ? "Doğru" : p === "BELIRSIZ" ? "Belirsiz" : p;
+  const word = p === "DOGRU" ? "Doğru" : p === "YANLIS" ? "Yanlış" : p === "BELIRSIZ" ? "Belirsiz" : p;
   const n = (s.items || []).length;
   return n > 1 ? `${word} (${n} soru)` : word;
 }

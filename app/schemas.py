@@ -16,6 +16,7 @@ class Transcript(BaseModel):
 
 
 class VlmResult(Transcript):
+    question_count: int | None = Field(default=None, ge=0, le=999, strict=True)
     suggestions: list[Suggestion] = Field(default_factory=list, max_length=20)
 
 
@@ -30,6 +31,7 @@ class StartSession(BaseModel):
 
 
 class LinesUpdate(BaseModel):
+    expected_count: int | None = Field(default=None, ge=1, le=99, strict=True)
     reading_id: str | None = Field(default=None, max_length=64)
     automatic: bool = False
     lines: list[MathLine] = Field(max_length=20)
@@ -71,7 +73,7 @@ class TimingRecord(BaseModel):
     edit_count: int = Field(default=0, ge=0, le=10_000)
     # Serbest metin YOK: CSV'ye yazıldığı için (Excel formül enjeksiyonu "=..." engellenir)
     photo_status: Literal["ok", "unreadable", "quota", "unavailable", "not_configured"] | None = None
-    card: Literal["K1", "K2", "K3", "NONE"] | None = None
+    card: Literal["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "NONE"] | None = None
     version: int = Field(default=0, ge=0)
 
 

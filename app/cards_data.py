@@ -4,6 +4,8 @@
 Öğretmene özel açıklamalar (teacher_label) yalnızca öğretmen ekranında görünür.
 """
 
+from app import operation_cards
+
 # Plan §4: Tek soru ailesi — paydalardan biri diğerinin katı olan iki pozitif kesir.
 QUESTIONS = ["3/4 + 1/2", "1/2 + 1/4", "1/3 + 1/6", "5/6 + 1/3"]
 
@@ -26,7 +28,8 @@ CARDS = {
 }
 
 PATTERN_QUESTIONS = {
-    "DOGRU": "Neden paydaları eşitlediğini arkadaşına tek cümleyle anlatır mısın?",
+    "DOGRU": "Bu sonucu nasıl bulduğunu arkadaşına anlatır mısın?",
+    "YANLIS": "İşlem adımlarını tekrar kontrol ettiğinde neler fark ediyorsun?",
     "BELIRSIZ": "İşlemi hangi sırayla yaptığını kendi sözlerinle anlatır mısın?",
 }
 
@@ -38,7 +41,8 @@ RATIONALE_OUTCOMES = {
     "unclear": "Açıklayamadı / belirsiz",
 }
 
-CARD_CHOICES = ["K1", "K2", "K3", "NONE"]
+CARDS.update(operation_cards.CARDS)
+CARD_CHOICES = [*CARDS, "NONE"]
 
 # ---------- A4 çalışma yaprakları (öğrenciye gider: NÖTR dil) ----------
 # Şerit tanımı: parts = eş parça sayısı, shaded = önceden boyalı parça sıraları (0'dan),
@@ -165,6 +169,8 @@ SHEETS = {
         ],
     },
 }
+
+SHEETS.update(operation_cards.SHEETS)
 
 # Bir hafta sonraki kalıcılık sorusu (PDF s.10) — öğretmen anahtarına eklenir.
 FOLLOWUP_QUESTION = (

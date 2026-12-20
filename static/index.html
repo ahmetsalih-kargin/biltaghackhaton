@@ -84,7 +84,7 @@
 
       <details id="manualBox">
         <summary><svg class="ikon kucuk" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 16.5 3.5Q18 2 19.5 3.5l1 1Q22 6 20.5 7.5L7 21H3ZM14 6l4 4M12 21h9"/></svg>Elle gir</summary>
-        <p class="hint">Her satırı ayrı satıra yazın. Örnek: <code>3/4 + 1/2 = 4/6</code></p>
+        <p class="hint">Her soruyu ayrı satıra yazın. Tam sayılı kesir için <code>1 2/5</code>, çarpma için <code>×</code> veya <code>*</code>, bölme için <code>÷</code> veya <code>:</code> kullanın.</p>
         <textarea id="manualText" aria-label="İşlem satırları" rows="4" placeholder="3/4 + 1/2 = 4/6"></textarea>
         <button id="manualBtn" type="button">Satırları aktar</button>
       </details>
@@ -129,6 +129,12 @@
         </div>
         <div>
           <p id="lineHint" class="hint">Fotoğraf çekin ya da işlemi elle girin. Okunan satırları burada düzeltebilirsiniz.</p>
+          <div id="photoCount" hidden>
+            <label>Fotoğraftaki soru sayısı
+              <input id="expectedCount" type="number" min="1" max="99" step="1" inputmode="numeric" placeholder="Sayı girin">
+            </label>
+            <p id="countNotice" role="status"></p>
+          </div>
           <ol id="lines" class="lines"></ol>
           <div class="row">
             <button id="addLine" disabled type="button" class="secondary">+ Satır ekle</button>
@@ -153,7 +159,7 @@
           <button type="button" class="secondary" data-go="s2">Satırları düzelt</button>
         </div>
       </div>
-      <label id="reviewGate" hidden><input type="checkbox" id="verifyScore">Payları, paydaları ve tam kısımları fotoğrafla karşılaştırdım. İşlemi doğruluyorum.</label>
+      <label id="reviewGate" hidden><input type="checkbox" id="verifyScore">Soru sayısını, payları, paydaları ve tam kısımları fotoğrafla karşılaştırdım. İşlemi doğruluyorum.</label>
       <div class="row">
         <button type="button" id="quickApprove" class="onay" disabled>Hızlı onayla</button>
         <button type="button" id="progressAttach" class="secondary" hidden>Gelişime kaydet</button>
@@ -191,7 +197,7 @@
 
       <div id="exercisePanel" class="exercise-panel" hidden>
         <h3>Bu öğrenciye alıştırma öner</h3>
-        <p class="hint">Yapay zekâ önerir, kurallar doğrular, cevabı Fraction hesaplar. Uymayan öneriler elenir; seçim sizdedir.</p>
+        <p class="hint">Kartınıza uygun alıştırmalardan birini seçin. K4–K8 için çevrimdışı soru bankası kullanılır.</p>
         <button id="proposeBtn" type="button" class="secondary">Alıştırma öner</button>
         <p id="exerciseInfo" class="muted" aria-live="polite"></p>
         <ol id="exerciseList" class="exercise-list"></ol>

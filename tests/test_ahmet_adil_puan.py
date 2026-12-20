@@ -6,7 +6,9 @@ from app import main, second_opinion, session_store as store
 
 RIGHT = "1/4 + 2/4 = 3/4"
 WRONG = "3/4 + 1/2 = 4/6"
-UNSUPPORTED = ["3/4 - 1/4 = 2/4", "2/3 × 1/2 = 2/6", "1/2 ÷ 1/4 = 2", "1/5 + 1/5 + 1/5 = 3/5", "5/6 - 1/6 = 4/6"]
+# Dört işlem artık destekleniyor. Eksik, tanımsız ve dört terimli örneklerle aynı puan kilidini sına.
+UNSUPPORTED = ["3/4 - 1/4 =", "2/3 × 1/2 = 2/0", "1/2 ÷ 0/4 = 2",
+               "1/5 + 1/5 + 1/5 + 1/5 = 4/5", "5/6 - 1/6 = ?"]
 
 
 @pytest.fixture

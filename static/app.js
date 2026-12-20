@@ -159,6 +159,10 @@ async function startSession(photoStatus = null) {
 }
 
 // Satırlar değiştiğinde: yerelde kilidi hemen kapat, kısa gecikmeyle sunucuya kaydet.
+$("expectedCount").oninput = () => {
+  if (state.session && state.channel === "photo") linesChanged();
+};
+
 function linesChanged() {
   timingOnEdit();
   bumpVersion();
@@ -186,8 +190,14 @@ async function persistLines(seq, readingId) {
   const edit = state.requestVersion;
   const hadApproval = s.approved_version !== null;
   $("saveState").textContent = "· kaydediliyor…";
+  const count = $("expectedCount");
+  if (!readingId && state.channel === "photo" && !count.validity.valid) {
+    $("saveState").textContent = "1 ile 99 arasında bir tam sayı girin.";
+    return;
+  }
+  const expected = !readingId && state.channel === "photo" && count.value ? Number(count.value) : null;
   const r = await api("PUT", "/api/session/" + s.session_code + "/lines",
-    { lines: currentLines(), input_channel: state.channel, version: s.version, reading_id: readingId });
+    { lines: currentLines(), input_channel: state.channel, version: s.version, reading_id: readingId, expected_count: expected });
   if (s !== state.session) return;
   if (r.ok) state.session = r.data;
   if (edit !== state.requestVersion || seq !== state.saveSeq) return;
@@ -216,7 +226,7 @@ async function persistLines(seq, readingId) {
 const ADD_RE = /^\s*(\d{1,3})\s*\/\s*(\d{1,3})\s*\+\s*(\d{1,3})\s*\/\s*(\d{1,3})\s*$/;
 
 // Defterdeki soru numarası ("1)", "2.", "a)") işlemin parçası değildir (sunucudaki strip_numbering ile aynı)
-const NUMBERING_RE = /^ *(?:\( *\d{1,2} *\)|\d{1,2} *[).:-]|[a-hA-H] *[).]) *(?=[0-9(])/;
+const NUMBERING_RE = /^ *(?:\( *[0-9]{1,2} *\)|[0-9]{1,2} *[).]|[0-9]{1,2}[:-](?= +[0-9(][^=]*[+×÷*xX:−-])|[a-hA-H] *[).]) *(?=[0-9(])/;
 
 function addOperands(text) {
   const m = ADD_RE.exec(String(text || "").replace(NUMBERING_RE, "").split("=")[0]);
@@ -236,8 +246,8 @@ function renderItems(s, cfg) {
   list.hidden = items.length < 2;
   list.replaceChildren();
   items.forEach((it, idx) => {
-    const p = it.diagnosis.pattern;
-    const label = p === "DOGRU" ? "Doğru" : p === "BELIRSIZ" ? "Belirsiz"
+    const p = it.diagnosis.candidate || it.diagnosis.pattern;
+    const label = p === "DOGRU" ? "Doğru" : p === "YANLIS" ? "Yanlış" : p === "BELIRSIZ" ? "Belirsiz"
       : (cfg && cfg.cards[p] ? `${p} · ${cfg.cards[p].teacher_label}` : p);
     const li = document.createElement("li");
     li.className = "item-" + p.toLowerCase();
@@ -251,6 +261,12 @@ function renderItems(s, cfg) {
     lines.className = "item-lines";
     lines.textContent = it.lines.join("  ");
     li.append(head, lines);
+    if (it.diagnosis.candidate || p === "YANLIS" || p === "BELIRSIZ") {
+      const note = document.createElement("span");
+      note.className = "item-lines";
+      note.textContent = it.diagnosis.reason;
+      li.append(note);
+    }
     list.append(li);
   });
 }
@@ -378,10 +394,10 @@ function renderDecision() {
   $("versionLabel").textContent = s ? String(s.version) : "—";
 
   // Adım 3
-  const pattern = s ? s.diagnosis.pattern : null;
+  const pattern = s ? (s.diagnosis.candidate || s.diagnosis.pattern) : null;
   $("patternLabel").textContent = !s ? "—"
     : s.score?.pending_review ? "Kontrol bekliyor"
-    : pattern === "DOGRU" ? "Doğru" : pattern === "BELIRSIZ" ? "Belirsiz"
+    : pattern === "DOGRU" ? "Doğru" : pattern === "YANLIS" ? "Yanlış" : pattern === "BELIRSIZ" ? "Belirsiz"
     : (cfg && cfg.cards[pattern] ? `${pattern} · ${cfg.cards[pattern].teacher_label}` : pattern);
   $("engineTag").innerHTML = s && s.diagnosis.engine === "stub" ? '<span class="tag">geçici kural motoru</span>' : "";
   const paperQuestion = s?.diagnosis.paper_question;
@@ -415,7 +431,9 @@ function renderDecision() {
   const cc = $("cardChoices");
   cc.innerHTML = "";
   if (cfg) {
-    for (const key of ["K1", "K2", "K3", "NONE"]) {
+    const keys = Object.keys(cfg.cards);
+    if (confirmed && cfg.cards[pattern]) keys.sort((a,b) => Number(b === pattern) - Number(a === pattern));
+    for (const key of [...keys, "NONE"]) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "choice";
@@ -437,8 +455,16 @@ function renderDecision() {
     ? `<span class="ok-text">Onaylandı: sürüm ${s.approved_version}, ${s.selected_card === "NONE" ? "yaprak yok" : s.selected_card}</span>`
     : (state.dirty ? '<span class="lock-text">Satırlar değişiyor: onay yok.</span>' : "Onay yok.");
 
-  // Alıştırma önerisi (A8): yalnızca onaylı K1–K3 kararında
+  // Alıştırma önerisi (A8): yalnızca onaylı K1–K8 kararında
   $("detailApproval").textContent = $("approvalState").textContent;
+  $("photoCount").hidden = s?.input_channel !== "photo";
+  if (!state.dirty) {
+    $("expectedCount").value = s?.expected_count ?? "";
+    $("expectedCount").placeholder = s?.photo_count ? String(s.photo_count) : "Sayı girin";
+    $("countNotice").textContent = s?.count_warning ||
+      (s?.score?.total || 0)+" soru okundu. Fotoğrafta daha fazla soru varsa sayıyı girip eksik satırları ekleyin.";
+    $("countNotice").className = s?.count_warning ? "lock-text" : "hint";
+  }
   renderScore(s, approved);
   $("exercisePanel").hidden = !(approved && cfg && cfg.cards[s.selected_card]);
   if ($("exercisePanel").hidden) state.exerciseResult = null;
@@ -602,7 +628,7 @@ async function refreshStats() {
     renderClass(st.analysis);
     $("statDecided").textContent = st.students_with_decision;
     $("statSheets").textContent = st.personal_sheets;
-    $("statByCard").textContent = `K1 ${st.by_card.K1} · K2 ${st.by_card.K2} · K3 ${st.by_card.K3} · yaprak yok ${st.by_card.NONE}`;
+    $("statByCard").textContent = Object.entries(st.by_card).map(([k,n]) => (k === "NONE" ? "yaprak yok" : k) + " " + n).join(" · ");
     $("statChannel").textContent = `fotoğraf ${st.via_photo} · elle ${st.via_manual}`;
     $("statPhotoFailed").textContent = st.photo_failed_completed_manually;
     $("statWaiting").textContent = st.photo_failed_waiting;

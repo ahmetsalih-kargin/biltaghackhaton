@@ -3,7 +3,7 @@
 Kurallar (plan §4, §6):
 - Satırlar her değiştiğinde version += 1; eski gerekçe, kart ve ONAY düşer.
 - Onay yalnızca güncel sürüm için verilir; eski sürümle onay/yazdırma 409 Conflict.
-- Gerekçe "aynı kuralı tekrarladı" değilse kişisel yaprak (K1–K3) seçilemez.
+- Gerekçe "aynı kuralı tekrarladı" değilse kişisel yaprak (K1–K8) seçilemez.
 - Hiçbir şey diske yazılmaz; oturum kodu isim içeremez (A07 biçimi).
 """
 import re
@@ -53,6 +53,11 @@ class Session:
     # Aynı geçici kod tekrar kullanılabilir. Bu kimlik yalnızca tek bir kâğıda aittir.
     paper_id: str = field(default_factory=lambda: uuid.uuid4().hex)
     comparison: dict | None = None
+    photo_count: int | None = None
+    expected_count: int | None = None
+    count_warning: str = ""
+    photo_vote_count: int = 0
+    photo_filtered: bool = False
 
     @property
     def printable(self) -> bool:
@@ -65,19 +70,29 @@ class Session:
     def public(self) -> dict:
         data = asdict(self)
         data.pop("last_seen")
-        pattern = self.diagnosis.get("pattern", "BELIRSIZ")
+        pattern = self.diagnosis.get("candidate") or self.diagnosis.get("pattern", "BELIRSIZ")
         data["teacher_question"] = cards_data.teacher_question_for(pattern)
         data["printable"] = self.printable
         data["score"] = scoring.evaluate(self)
+        if self.count_warning and data["comparison"]:
+            data["comparison"]["points"] = None
+            for row in data["comparison"]["rows"]:
+                row["points"] = None
         if self.input_channel == "photo" and self.approved_version != self.version:
-            if data["comparison"] and data["comparison"]["points"] == 100:
+            pending = self.needs_photo_review(data["score"])
+            if data["comparison"] and (pending or data["comparison"]["points"] == 100):
                 data["comparison"]["points"] = None
             for row in (data["comparison"] or {}).get("rows", []):
                 if row["points"] == 100:
                     row["points"] = None
-            if data["score"]["points"] == 100:
+            if pending:
                 data["score"].update(points=None, pending_review=True)
         return data
+
+    def needs_photo_review(self, score):
+        # Aynı yanlış okuma iki değerlendirmeyi de yanıltabilir (ör. eksik payda).
+        return (self.input_channel == "photo" and score["points"] is not None
+                and (score["points"] == 100 or score["total"] > 1))
 
 
 _lock = threading.Lock()
@@ -159,7 +174,7 @@ def get(code: str) -> dict:
 
 
 def set_lines(code: str, raw_lines: list[str], input_channel: str, version: int | None = None,
-              reading_id=None, automatic=False) -> dict:
+              reading_id=None, automatic=False, expected_count=None) -> dict:
     if input_channel not in ("photo", "manual"):
         raise Invalid("input_channel photo veya manual olmalı.")
     accepted, rejected = engine_bridge.sanitize_lines(raw_lines)
@@ -185,6 +200,15 @@ def set_lines(code: str, raw_lines: list[str], input_channel: str, version: int 
         s.input_channel = input_channel
         s.diagnosis = diagnosis
         s.items = items
+        if not photo or reading_id:
+            s.expected_count = None
+            evidence = s.comparison or {}
+            s.photo_count = evidence.get("question_count")
+            s.photo_vote_count = evidence.get("vote_count", 0)
+            s.photo_filtered = evidence.get("filtered", False)
+        if photo and not reading_id:
+            s.expected_count = expected_count
+        s.count_warning = scoring.check_count(s) if photo else ""
         # Her düzenleme eski kararı düşürür (sayaçtan da)
         s.rationale_outcome = None
         s.approved_version = None
@@ -226,14 +250,16 @@ def set_rationale(code: str, version: int, outcome: str) -> dict:
 
 def approve(code: str, version: int, card: str, quick: bool = False, reviewed: bool = False) -> dict:
     if card not in cards_data.CARD_CHOICES:
-        raise Invalid("Kart K1, K2, K3 veya NONE olmalı.")
+        raise Invalid("Geçerli bir kart seçin.")
     with _lock:
         s = _get(code)
         _require_current(s, version, "Onay")
         if not s.lines:
             raise Invalid("Onaylanacak satır yok.")
+        if s.count_warning:
+            raise Invalid(s.count_warning)
         score = scoring.evaluate(s)
-        if not reviewed and ((s.input_channel == "photo" and score["points"] == 100)
+        if not reviewed and (s.needs_photo_review(score)
                              or (s.comparison and s.comparison["status"] != "agree")):
             raise Invalid("Fotoğrafı ve matematik sonucunu karşılaştırıp kontrolü doğrulayın.")
         if quick:
@@ -266,7 +292,7 @@ def _require_approved_sheet(s: Session, version: int) -> None:
     if s.approved_version != s.version:
         raise Conflict("Önce bu sürümün kararını onaylayın.", s)
     if s.selected_card not in cards_data.CARDS:
-        raise Invalid("Alıştırma yalnızca K1–K3 yaprakları için önerilir.")
+        raise Invalid("Alıştırma yalnızca onaylı kişisel yapraklar için önerilir.")
 
 
 def exercise_context(code: str, version: int) -> tuple[str, str]:
@@ -274,6 +300,9 @@ def exercise_context(code: str, version: int) -> tuple[str, str]:
     with _lock:
         s = _get(code)
         _require_approved_sheet(s, version)
+        for item in s.items:
+            if item["diagnosis"].get("candidate") == s.selected_card:
+                return s.selected_card, item["question_expr"]
         return s.selected_card, s.diagnosis.get("paper_question", s.question_expr)
 
 
@@ -307,6 +336,10 @@ def _apply_exercise(sections: list[dict], key: list[str], ex: dict) -> tuple[lis
     """Seçilen alıştırmayı yapraktaki 'Şimdi kendin dene' bölümüne yerleştirir."""
     from fractions import Fraction
 
+    if ex.get("operation_card"):
+        section = dict(title="Şimdi kendin dene", text=f"{ex['expr']} = ____", box=True)
+        return ([*sections[:2], section, *sections[3:]],
+                [*key[:2], f"3. adım — {ex['expr']} = {ex['answer']}", *key[3:]])
     total = Fraction(ex["answer"])
     parts = max(ex["b"], ex["d"])
     strips = [{"parts": parts, "shaded": [], "caption": "1. şerit" if total > 1 else ""}]
@@ -343,7 +376,7 @@ def stats() -> dict:
         return {
             "students_with_decision": len(decided),
             "analysis": scoring.summarize([d["score"] for d in decided]),
-            "personal_sheets": by_card["K1"] + by_card["K2"] + by_card["K3"],
+            "personal_sheets": sum(by_card[k] for k in cards_data.CARDS),
             "by_card": by_card,
             "via_photo": sum(1 for d in decided if d["input_channel"] == "photo"),
             "via_manual": sum(1 for d in decided if d["input_channel"] == "manual"),
@@ -380,11 +413,11 @@ def printable_payload(code: str, version: int) -> dict:
                 "approved_lines": list(s.lines),
                 # Toplu soru: öğretmen anahtarında soru başına sonuç (tek soruda boş)
                 "items": [{"question_expr": i["question_expr"], "lines": list(i["lines"]), "label": i["label"],
-                           "pattern": i["diagnosis"]["pattern"]} for i in s.items],
+                           "pattern": i["diagnosis"].get("candidate") or i["diagnosis"]["pattern"]} for i in s.items],
                 "teacher_label": card["teacher_label"],
                 "key": key,
                 "exercise_source": (s.chosen_exercise or {}).get("source"),
-                "followup": cards_data.FOLLOWUP_QUESTION,
+                "followup": sheet.get("followup", cards_data.FOLLOWUP_QUESTION),
             },
         }
 

@@ -91,17 +91,17 @@ def test_division_colon_after_label(client):
     state = save(client, lines)
     assert state["lines"] == lines
     assert [i["label"] for i in state["items"]] == ["4)", "5)", "6:"]
-    assert [i["diagnosis"]["pattern"] for i in state["items"]] == ["BELIRSIZ", "BELIRSIZ", "DOGRU"]
+    assert [i["diagnosis"]["pattern"] for i in state["items"]] == ["DOGRU", "YANLIS", "DOGRU"]
     bad = "5) 5/6 : 1/2 = 5/12 kabul"
     assert eb.sanitize_lines([bad]) == ([], [bad])
 
 
-def test_unsupported_and_blank(client):
+def test_operations_and_blank(client):
     lines = ["1) 5/7 - 2/7 = 3/7","2) 3/4 × 2/7 = 6/28","3) 5/6 ÷ 1/2 = 5/12",
              "4) 1/2 + 1/4 = ?", "5) 2 1/4 + 1 2/4 = 3 3/4", "6) 1/4 + 2/4 = 3/4"]
     state = save(client, lines)
     assert state["lines"] == lines
-    assert [i["diagnosis"]["pattern"] for i in state["items"]] == ["BELIRSIZ"]*5+["DOGRU"]
+    assert [i["diagnosis"]["pattern"] for i in state["items"]] == ["DOGRU","DOGRU","YANLIS","BELIRSIZ","DOGRU","DOGRU"]
     assert state["diagnosis"]["pattern"] == "BELIRSIZ"
 
 

@@ -64,9 +64,21 @@ def test_disagreement_requires_review(client,monkeypatch,vote):
 
 def test_equal_total_different_questions(client,monkeypatch):
     s,_ = run(client,monkeypatch,["2/9 + 5/9 = 7/9","1/3 + 1/6 = 2/9"],["K1_0","DOGRU_100"])
-    assert s["score"]["points"] == s["comparison"]["points"] == 50
+    assert s["score"]["points"] is s["comparison"]["points"] is None
     assert s["comparison"]["status"] == "disagree"
     assert not approve(client,s).is_success
+    approved = approve(client,s,True).json()
+    assert approved["score"]["points"] == approved["comparison"]["points"] == 50
+
+
+def test_multi_photo_even_agreement_needs_check(client,monkeypatch):
+    s,_ = run(client,monkeypatch,["1) 1/2 × 3 = 3/6", "2) 2/6 + 3/6 = 5/6"],
+              ["YANLIS_0","DOGRU_100"])
+    assert s["comparison"]["status"] == "agree"
+    assert s["score"]["pending_review"]
+    assert s["score"]["points"] is s["comparison"]["points"] is None
+    assert approve(client,s).status_code == 400
+    assert approve(client,s,True).json()["score"]["points"] == 50
 
 
 @pytest.mark.parametrize("lines,votes",[
@@ -99,7 +111,7 @@ def test_changed_transcript(client,monkeypatch):
     assert s["comparison"]["status"] == "unavailable"
 
 
-@pytest.mark.parametrize("text",["4/6","1/2 + 1/4 =","2/3 - 1/3 = 1/3","1/2 + 1/4 = 3/0"])
+@pytest.mark.parametrize("text",["4/6","1/2 + 1/4 =","2/3 - 1/3 =","1/2 + 1/4 = 3/0"])
 def test_missing_question_or_invalid(client,monkeypatch,text):
     s,_ = run(client,monkeypatch,[text],["DOGRU_100"])
     assert s["score"]["points"] is None
@@ -209,3 +221,67 @@ def test_whole_number_review(client, monkeypatch, second, expected):
         assert s["comparison"]["rows"] == []
         assert approve(client, s).status_code == 400
     assert approve(client, s, True).json()["score"]["points"] == (100 if expected == "whole_added" else 0)
+
+
+@pytest.mark.parametrize("invalid", ["1/2 + 1/4 =", "5/7 - 2/7 = ?", "2/5 + 1/5 = 3/0"])
+@pytest.mark.parametrize("votes", [["DOGRU_100", "DOGRU_100"], ["DOGRU_100", "YANLIS_0"], ["K1_0", "YANLIS_0"]])
+def test_partial_ai_grade_hidden_even_after_teacher_review(client, monkeypatch, invalid, votes):
+    s, _ = run(client, monkeypatch, ["1) 1/4 + 2/4 = 3/4", "2) " + invalid], votes)
+    assert s["score"]["partial"] and s["score"]["points"] is None
+    assert len(s["comparison"]["rows"]) == 2
+    assert s["comparison"]["points"] is None
+    assert all(row["points"] is None for row in s["comparison"]["rows"])
+    assert approve(client, s, True).status_code == 400
+    detail = session_store.set_rationale("H01", s["version"], "explained_correctly")
+    reviewed = client.post(path+"/approve", json=dict(version=detail["version"], card="NONE",
+                                                       quick=False, reviewed=True))
+    assert reviewed.is_success
+    saved = client.get(path).json()
+    assert saved["score"]["points"] is saved["comparison"]["points"] is None
+    assert all(row["points"] is None for row in saved["comparison"]["rows"])
+    assert client.get("/api/stats").json()["analysis"]["average"] is None
+
+
+@pytest.mark.parametrize("engine,pattern", [("fraction_engine", "BELIRSIZ"), ("stub", "DOGRU")])
+def test_no_ai_grade_when_engine_cannot_grade_any_question(engine, pattern):
+    lines = ["1/2 + 1/4 = 3/4"]
+    key = second_opinion.remember(lines, ["DOGRU_100"], [])
+    result = second_opinion.compare(key, lines, dict(engine=engine, pattern=pattern), [])
+    assert result["points"] is result["rows"][0]["points"] is None
+    assert result["rows"][0]["ai"] == "DOGRU"
+
+
+@pytest.mark.parametrize("missing", [1, 2, 3, 4, 5, 6])
+def test_missing_photo_question(client, monkeypatch, missing):
+    lines = [f"{i}) 1/4 + 2/4 = 3/4" for i in range(1, 7)]
+    short = [x for i, x in enumerate(lines, 1) if i != missing]
+    result = VlmResult(question_count=6, lines=short, suggestions=["DOGRU_100"] * 5,
+                       readable=True, non_math_text_detected=False)
+    monkeypatch.setattr(vlm_reader, "read_lines", lambda *_: vlm_reader.VlmOutcome("ok", result, "fake", 1))
+    read = client.post("/api/read", content=bytes.fromhex("ffd8ffd9"),
+                       headers={"Content-Type": "image/jpeg"}).json()
+    s = client.post("/api/session", json=dict(session_code="H01", question_expr="auto")).json()
+    s = client.put(path+"/lines", json=dict(version=s["version"], input_channel="photo",
+                   lines=read["lines"], reading_id=read["reading_id"])).json()
+    assert s["count_warning"] and s["photo_count"] == 6
+    assert s["score"]["points"] is s["comparison"]["points"] is None
+    assert approve(client, s, True).status_code == 400
+    detail = session_store.set_rationale("H01", s["version"], "explained_correctly")
+    assert client.post(path+"/approve", json=dict(version=detail["version"], card="NONE",
+                       quick=False, reviewed=True)).status_code == 400
+    assert client.get("/api/stats").json()["analysis"]["graded"] == 0
+    fixed = client.put(path+"/lines", json=dict(version=detail["version"], input_channel="photo",
+                       lines=lines)).json()
+    assert not fixed["count_warning"] and fixed["score"]["pending_review"]
+    assert approve(client, fixed, True).json()["score"]["points"] == 100
+
+
+@pytest.mark.parametrize("labels", [("1)", "3)"), ("a)", "c)"), ("1)", "1)")])
+def test_photo_gap_without_count(client, monkeypatch, labels):
+    lines = [f"{label} 1/4 + 2/4 = 3/4" for label in labels]
+    s, _ = run(client, monkeypatch, lines, ["DOGRU_100"] * 2)
+    assert s["count_warning"] and approve(client, s, True).status_code == 400
+    edited = client.put(path+"/lines", json=dict(version=s["version"], input_channel="photo",
+                        expected_count=2, lines=lines)).json()
+    assert not edited["count_warning"] and not approve(client, edited).is_success
+    assert approve(client, edited, True).is_success

@@ -117,14 +117,21 @@ def check(browser, url, width):
     loc("#manualText").fill("1) 1/4 + 2/4 = 3/4\n2) 3/4 + 1/2 = 4/6\n3) 1/2 + 1/4 =")
     page.click("#manualBtn")
     page.click('#panel-s2 [data-go="s3"]')
-    assert "50/100" in page.inner_text("#paperScore")
+    assert "3 sorudan 2 tanesi" in page.inner_text("#paperScore")
+    assert "/100" not in page.inner_text("#paperScore")
+    assert page.is_disabled("#quickApprove")
+    page.click('[data-panel="s2"]')
+    loc("#lines input").last.fill("3) 1/2 + 1/4 = 3/4")
+    loc("#saveState").filter(has_text="kaydedildi").wait_for()
+    page.click('#panel-s2 [data-go="s3"]')
+    assert "67/100" in page.inner_text("#paperScore")
     assert not page.is_visible("#rationaleButtons")
     page.click("#quickApprove")
     loc("#progressAttach").wait_for()
     assert page.is_disabled("#printBtn")
     page.click('[data-panel="sStats"]')
-    loc("#classScore").filter(has_text="50/100").wait_for()
-    assert "1 / 1" in page.inner_text("#classScore")
+    loc("#classScore").filter(has_text="67/100").wait_for()
+    assert "2 / 1" in page.inner_text("#classScore")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.click('[data-panel="s2"]')
     loc("#lines input").first.fill("1) 1/4 + 2/4 = 3/8")
@@ -148,14 +155,14 @@ def check_review_queue(browser, url):
     bad = "1) 3/4 + 1/2 = 4/6"
     good = "1) 1/4 + 2/4 = 3/4"
     samples = {2: [bad, "2) 1/2 + 1/4 = 2/6"], 4: [bad, "2) 1/2 + 1/4 = 2/4"],
-               6: ["1) 1/2 + 1/4 ="], 7: [bad], 9: []}
+               6: [good, "2) 1/2 + 1/4 ="], 7: [bad], 9: []}
     reads = []
 
     def read(route):
         i = len(reads) + 1
         reads.append(i)
         lines = samples.get(i, [good])
-        votes = {2: ["K1_0", "K1_0"], 4: ["K1_0","K2_0"], 6:["BELIRSIZ"],
+        votes = {2: ["K1_0", "K1_0"], 4: ["K1_0","K2_0"], 6:["DOGRU_100","YANLIS_0"],
                  7:["K1_0"], 8:["K2_0"]}.get(i, ["DOGRU_100"])
         route.fulfill(json={"status": "unreadable" if i == 9 else "ok",
                             "reading_id": second_opinion.remember(lines,votes,i==50,"match"),
@@ -178,12 +185,15 @@ def check_review_queue(browser, url):
     rows = p.locator("#batchScores button")
     rows.first.wait_for()
     assert rows.count() == 50
+    assert "Kısmi · 1/2 puanlandı" in rows.nth(5).inner_text()
     p.check("#reviewOnly")
     assert [x.split()[0] for x in rows.all_inner_texts()] == ["T02","T04","T06","T08","T09","T50"]
     assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
     rows.first.click()
     p.click('#panel-s2 [data-go="s3"]')
     assert p.is_hidden("#teacherQuestion")
+    assert p.is_disabled("#quickApprove") and "/100" not in p.inner_text("#paperScore")
+    p.check("#verifyScore")
     p.click("#quickApprove")
     p.click("#quickNext")
     p.locator("#batchNavText").filter(has_text="T04").wait_for()
@@ -191,6 +201,10 @@ def check_review_queue(browser, url):
     p.locator("#batchNavText").filter(has_text="T06").wait_for()
     p.click('#panel-s2 [data-go="s3"]')
     assert p.is_hidden("#teacherQuestion")
+    assert "Poimon AI ve matematik motoru toplam puan vermedi" in p.inner_text("#aiResult")
+    assert "/100" not in p.inner_text("#aiResult")
+    p.check("#verifyScore")
+    assert p.is_disabled("#quickApprove")
     p.click("#detailMode summary")
     assert "kendi sözlerinle" in p.inner_text("#teacherQuestion")
     p.click('[data-panel="s2"]')
@@ -298,6 +312,44 @@ def check_sign_retry(browser, url):
     print("Sign retry, real minus, changed digits, outage, review and batch OK")
 
 
+def check_missing_photo(browser, url):
+    from urllib.parse import parse_qs, urlsplit
+    from pathlib import Path
+    from app import second_opinion
+    p = browser.new_page(viewport={"width": 360, "height": 800})
+    p.set_default_timeout(8000)
+
+    def missing(route):
+        args = parse_qs(urlsplit(route.request.url).query)
+        lines = ["1) 1/4 + 2/4 = 3/4", "2) 1/3 + 1/3 = 2/3"]
+        key = second_opinion.remember(lines, ["DOGRU_100"] * 2, False, "match", 3)
+        route.fulfill(json=dict(status="ok", lines=lines, reading_id=key,
+                                request_version=int(args["request_version"][0]), rejected_line_count=0))
+
+    p.route("**/api/read?*", missing)
+    p.goto(url)
+    p.fill("#sessionCode", "Z93")
+    p.set_input_files("#photo", str(Path("static/brand/app-180.png")))
+    p.locator("#countNotice").filter(has_text="okunan 2").wait_for()
+    p.click('#panel-s2 [data-go="s3"]')
+    assert p.is_disabled("#quickApprove") and "/100" not in p.inner_text("#aiResult")
+    p.click('[data-panel="s2"]')
+    p.click("#addLine")
+    p.locator("#lines input").last.fill("3) 2/5 + 1/5 = 3/5")
+    p.locator("#countNotice").filter(has_text="3 soru okundu").wait_for()
+    p.fill("#expectedCount", "4")
+    p.locator("#countNotice").filter(has_text="okunan 3").wait_for()
+    p.fill("#expectedCount", "3")
+    p.locator("#countNotice").filter(has_text="3 soru okundu").wait_for()
+    assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    p.click('#panel-s2 [data-go="s3"]')
+    p.check("#verifyScore")
+    p.click("#quickApprove")
+    p.locator("#paperScore").filter(has_text="100/100").wait_for()
+    print("Missing last question, correction and count confirmation OK")
+    p.context.close()
+
+
 if __name__ == "__main__":
     netcheck.internet_ok = lambda: False
     server = uvicorn.Server(uvicorn.Config(main.app,host="127.0.0.1",port=0,log_level="error"))
@@ -313,6 +365,7 @@ if __name__ == "__main__":
                 check(browser,url,width)
             check_review_queue(browser,url)
             check_sign_retry(browser,url)
+            check_missing_photo(browser,url)
             browser.close()
     finally:
         server.should_exit = True

@@ -88,8 +88,8 @@ def test_numbered_problems_outside_known_list_are_split():
     lines = ["1) 1/4 + 2/4 = 3/4", "2) 1/5 + 3/5 = 4/10", "3) 1/6 + 2/6 + 2/6 = 5/6", "4) 1/2 + 1/3 = 2/5",
              "5) 3/10 + 4/10 ="]
     d, items = paper("3/4 + 1/2", lines)
-    assert [i["diagnosis"]["pattern"] for i in items] == ["DOGRU", "K1", "BELIRSIZ", "BELIRSIZ", "BELIRSIZ"]
-    assert items[2]["question_expr"] == "desteklenmeyen tip" and "desteklenmiyor" in items[2]["diagnosis"]["reason"]
+    assert [i["diagnosis"]["pattern"] for i in items] == ["DOGRU", "K1", "DOGRU", "BELIRSIZ", "BELIRSIZ"]
+    assert items[2]["question_expr"] == "1/6 + 2/6 + 2/6"
     assert items[1]["lines"] == ["1/5 + 3/5 = 4/10"]  # numara temizlenmiş
     assert d["pattern"] == "K1"
 

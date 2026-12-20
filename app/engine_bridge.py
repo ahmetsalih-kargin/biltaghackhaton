@@ -68,6 +68,7 @@ def using_stub() -> bool:
 
 # ---------- Üret → Doğrula (plan §3.2, §8.2) ----------
 from fractions import Fraction  # noqa: E402
+from app import fraction_operations, operation_cards  # noqa: E402
 
 # GEÇİCİ yasaklı kelimeler (Rabia'nın check_student_text'i gelene kadar)
 _STUB_BANNED = ["hata", "yanlış", "yanlis", "yanılgı", "zayıf", "başarısız", "eksik", "aptal", "kötü", "puan"]
@@ -151,9 +152,9 @@ def _same_addition(x: tuple, y: tuple) -> bool:  # 1/4 + 1/2 ile 1/2 + 1/4 aynı
 
 # Defterde soru numarası: "1)", "2.", "3:", "(4)", "a)" … Gemini numarayı satıra yazar; kural motoru
 # "1) 3/4 + 1/2 = 4/6" satırını işlem olarak tanımaz (19 Aralık örnek kâğıt testi: 8/8 BELIRSIZ).
-_NUMBERING = re.compile(r"^ *(?:\( *[0-9]{1,2} *\)|[0-9]{1,2} *[).:-]|[a-hA-H] *[).]) *(?=[0-9(])")
+_NUMBERING = re.compile(r"^ *(?:\( *[0-9]{1,2} *\)|[0-9]{1,2} *[).]|[0-9]{1,2}[:-](?= +[0-9(][^=]*[+×÷*xX:−-])|[a-hA-H] *[).]) *(?=[0-9(])")
 # Gemini bölmeyi iki noktayla da yazabiliyor. Soru etiketi önce ayrılır.
-_OTHER_OP = re.compile(r"(?<=[0-9]) *[-−×÷*xX:] *(?=[0-9])")
+_OTHER_OP = re.compile(r"(?<=[0-9)]) *[-−×÷*xX:] *(?=[0-9(])")
 
 
 def sanitize_lines(raw_lines: list[str]) -> tuple[list[str], list[str]]:
@@ -170,7 +171,9 @@ def sanitize_lines(raw_lines: list[str]) -> tuple[list[str], list[str]]:
         body = line[prefix.end():] if prefix else line
         if body.endswith("?") and body[:-1].rstrip(" ").endswith("="):
             body = body[:-1]
-        # Desteklenmeyen işlemler öğretmene gösterilir. Her parça iki filtreden geçer.
+        # Sonuçtaki eksi yalnızca eşittirden hemen sonra ve sayı önünde geçerlidir.
+        body = re.sub(r"= *[-−] *(?=[0-9])", "= ", body)
+        # Her parça yine iki filtreden geçer.
         parts = _OTHER_OP.split(body)
         clean, bad = _filter_math(parts)
         if bad or len(clean) != len(parts):
@@ -211,6 +214,8 @@ def split_problems(lines: list[str], known_questions, automatic=False) -> list[d
         match = next((q for q, o in known if ops and o and _same_addition(ops, o)), None)
         if automatic and ops:
             match = _expr(ops)
+        elif not ops and not continuation and fraction_operations.is_question(segments[0]):
+            match = segments[0]
         if numbered or (not problems and has_labels):
             label = _NUMBERING.match(line)
             problems.append({"question_expr": match or (_expr(ops) if ops else None), "lines": [text],
@@ -222,7 +227,7 @@ def split_problems(lines: list[str], known_questions, automatic=False) -> list[d
         else:
             return []  # İlk satır bilinen bir soruyla başlamıyor: bölme yok
         last = segments[-1]
-        problems[-1]["ended"] = bool(last) and "+" not in last
+        problems[-1]["ended"] = bool(last) and "+" not in last and not _OTHER_OP.search(last)
     if len(problems) < 2:
         return []
     return [{"question_expr": p["question_expr"], "lines": p["lines"], "label": p.get("label")} for p in problems]
@@ -240,7 +245,12 @@ def tidy_for_diagnosis(lines: list[str]) -> list[str]:
 def _diagnose_item(question_expr: str | None, lines: list[str]) -> dict:
     if question_expr is None:
         return {"pattern": "BELIRSIZ", "final_value": None, "engine": "fraction_engine",
-                "reason": "Bu soru tipi desteklenmiyor (yalnızca iki kesirli toplama). Öğretmen değerlendirir."}
+                "reason": "İşlem eksik, tanımsız veya desteklenmiyor. Sayıları ve işlem işaretlerini kontrol edin."}
+    if not _addition(question_expr):
+        # Toplu akışta etiket zaten ayrıldı. Tam sayıyla başlayan çıkarmayı koru.
+        result = fraction_operations.diagnose(question_expr, lines)
+        return {**vars(result), "engine": "fraction_engine", "arithmetic": True,
+                **operation_cards.evidence(question_expr, lines, result)}
     return diagnose(question_expr, tidy_for_diagnosis(lines))
 
 
@@ -249,21 +259,26 @@ def aggregate(items: list[dict]) -> dict:
     n = len(items)
     counts: dict[str, int] = {}
     for item in items:
-        p = item["diagnosis"]["pattern"]
+        p = item["diagnosis"].get("candidate") or item["diagnosis"]["pattern"]
         counts[p] = counts.get(p, 0) + 1
     engine = "fraction_engine" if all(i["diagnosis"].get("engine") == "fraction_engine" for i in items) else "stub"
-    errors = {p: c for p, c in counts.items() if p in ("K1", "K2", "K3")}
+    errors = {p: c for p, c in counts.items() if p in ("K1", "K2", "K3") or p in operation_cards.CARDS}
     if errors:
         best = max(errors.values())
         top = sorted(p for p, c in errors.items() if c == best)
         if len(top) == 1:
-            return {"pattern": top[0], "engine": engine, "final_value": None,
+            candidate = top[0] in operation_cards.CARDS
+            pattern = ("BELIRSIZ" if counts.get("BELIRSIZ") else "YANLIS") if candidate else top[0]
+            return {"pattern": pattern, **({"candidate": top[0]} if candidate else {}), "engine": engine, "final_value": None,
                     "reason": f"{n} sorudan {best} tanesinde {top[0]} örüntüsü olabilir. Soruları tek tek kontrol edin."}
         return {"pattern": "BELIRSIZ", "engine": engine, "final_value": None,
                 "reason": f"{n} soruda farklı örüntüler eşit sayıda ({', '.join(top)}). Kararı öğretmen verir."}
+    if counts.get("YANLIS") and not counts.get("BELIRSIZ"):
+        return {"pattern": "YANLIS", "engine": engine, "final_value": None,
+                "reason": f"{n} sorudan {counts['YANLIS']} tanesinde işlem veya sonuç hatalı."}
     if counts.get("DOGRU") == n:
         return {"pattern": "DOGRU", "engine": engine, "final_value": None,
-                "reason": f"{n} sorunun hepsinde sonuç doğru toplamaya eşit."}
+                "reason": f"{n} sorunun hepsinde sonuç doğru."}
     return {"pattern": "BELIRSIZ", "engine": engine, "final_value": None,
             "reason": f"{n} sorudan bazılarında sonuç belirsiz. Satırları kontrol edin."}
 
@@ -273,12 +288,19 @@ def diagnose_paper(question_expr: str, lines: list[str], known_questions, automa
     Birden fazla soru varsa her soru kendi işlemine göre ayrı teşhis edilir; genel öneri aggregate()."""
     problems = split_problems(lines, known_questions, automatic)
     if not problems:
-        if lines and (automatic or _NUMBERING.match(lines[0])):
+        if lines:
+            first, numbered = strip_numbering(lines[0])
+            expr = first.split("=")[0].strip()
+            if not _addition(expr) and fraction_operations.is_question(expr):
+                decision = _diagnose_item(expr, [first, *lines[1:]])
+                decision["paper_question"] = expr
+                return decision, []
+        if lines and (automatic or numbered):
             ops = _addition(strip_numbering(lines[0])[0].split("=")[0])
             expr = _expr(ops) if ops else None
             decision = _diagnose_item(expr, lines)
             if not expr and automatic:
-                decision["reason"] = "İki kesirli toplama işlemi okunamadı. Kontrol bölümünde soruyu ve sonucu doğrulayın."
+                decision["reason"] = "İşlem okunamadı veya tanımsız. Paydaları ve işlem işaretlerini kontrol edin."
             decision["paper_question"] = expr or "desteklenmeyen tip"
             return decision, []
         if lines and (_OTHER_OP.search(lines[0]) or lines[0].split("=")[0].count("+") > 1):
@@ -306,7 +328,7 @@ def diagnose(question_expr: str, lines: list[str]) -> dict:
         return {"pattern": "BELIRSIZ", "reason": "Kural motoru bu satırları işleyemedi; kartı öğretmen seçer.",
                 "final_value": None, "engine": "fraction_engine_error"}
     pattern = getattr(d, "pattern", "BELIRSIZ")
-    if pattern not in ("K1", "K2", "K3", "DOGRU", "BELIRSIZ"):
+    if pattern not in ("K1", "K2", "K3", "DOGRU", "YANLIS", "BELIRSIZ"):
         pattern = "BELIRSIZ"
     final_value = getattr(d, "final_value", None)
     return {

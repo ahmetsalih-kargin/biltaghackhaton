@@ -132,6 +132,9 @@ def _offline(card: str, seed: str, avoid: str) -> list[dict]:
 
 
 def propose(card: str, session_code: str, avoid_expr: str) -> dict:
+    from app import operation_cards
+    if card in operation_cards.CARDS:
+        return operation_cards.propose(card, avoid_expr)
     started = time.perf_counter()
     source, message, proposals = "offline", "", []
     from app import netcheck

@@ -1,7 +1,9 @@
 """KâğıtKöprü için kesin kesir aritmetiği."""
 import re
-from dataclasses import dataclass
 from fractions import Fraction
+
+from app import fraction_operations
+from app.fraction_operations import Diagnosis
 
 
 def parse_value(text: str) -> Fraction | None:
@@ -48,13 +50,6 @@ def validate_exercise(a: int, b: int, c: int, d: int, pattern: str) -> tuple[boo
     return True, ""
 
 
-@dataclass(frozen=True)
-class Diagnosis:
-    pattern: str
-    reason: str
-    final_value: str | None
-
-
 _SUM = re.compile(r"([0-9]+) */ *([0-9]+) *\+ *([0-9]+) */ *([0-9]+)")
 
 
@@ -72,6 +67,10 @@ def _operands(text: str) -> tuple[int, int, int, int] | None:
 def diagnose(question_expr: str, lines: list[str]) -> Diagnosis:
     """Onaylanan adımlardan tek bir kural adayı çıkar. Son kararı öğretmen verir."""
     question = _operands(question_expr) if isinstance(question_expr, str) else None
+    if (not question and isinstance(question_expr, str) and lines
+            and all(isinstance(line, str) for line in lines)
+            and fraction_operations.is_question(question_expr)):
+        return fraction_operations.diagnose(question_expr.strip(), lines)
     if not question or not lines or not all(isinstance(line, str) for line in lines):
         return Diagnosis("BELIRSIZ", "Soruyu ve çözüm satırlarını kontrol edin.", None)
     a, b, c, d = question

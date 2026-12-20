@@ -31,7 +31,7 @@ def quick(c, s, card="NONE"):
 @pytest.mark.parametrize("lines,expected", [
     ([RIGHT],100), (ERRORS,0), ([RIGHT, RIGHT, ERRORS[0]],67),
     ([RIGHT]*8 + ERRORS[:2],80), ([RIGHT]*8 + ERRORS[:2] + [BLANK]*2,None), ([RIGHT]*20,100),
-    ([BLANK],None), (["2/4 - 1/4 = 1/4"],None), (["1/3 + 1/4 = 2/7"],None),
+    ([BLANK],None), (["2/4 - 1/4 = 1/4"],100), (["1/3 + 1/4 = 2/7"],None),
     (["1/2 + 1/4 = 1/0"],None),
 ])
 def test_score(client,lines,expected):

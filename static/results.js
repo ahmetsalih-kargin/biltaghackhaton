@@ -70,7 +70,7 @@ function renderStats(st) {
   grid.append(
     metric("Kendi işlemine uygun karar alan öğrenci", String(st.students_with_decision)),
     metric("Kişisel çalışma yaprağı", String(st.personal_sheets),
-      `K1 ${st.by_card.K1} · K2 ${st.by_card.K2} · K3 ${st.by_card.K3} · yaprak yok ${st.by_card.NONE}`),
+      Object.entries(st.by_card).map(([k,n]) => (k === "NONE" ? "yaprak yok" : k) + " " + n).join(" · ")),
     metric("Fotoğrafı okunamayıp elle tamamlanan", String(st.photo_failed_completed_manually),
       `hâlâ bekleyen: ${st.photo_failed_waiting}`),
   );

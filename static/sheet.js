@@ -72,7 +72,7 @@ function render() {
   $("tLines").innerHTML = "";
   if (t.items && t.items.length) {
     // Toplu soru: soru başına satırlar ve kural sonucu (durum sözcükle)
-    const word = { DOGRU: "doğru", BELIRSIZ: "belirsiz" };
+    const word = { DOGRU: "doğru", YANLIS: "yanlış", BELIRSIZ: "belirsiz" };
     $("tQuestion").textContent = `Kâğıtta ${t.items.length} soru`;
     $("tLines").style.listStyle = "none";
     t.items.forEach((it, idx) => {

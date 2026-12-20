@@ -195,7 +195,8 @@ async def read_image(
         if resp.status == "ok":
             resp.reading_id = second_opinion.remember(
                 accepted, getattr(outcome.result, "suggestions", []), rejected,
-                "symbol" if sign_check else outcome.verification)
+                "symbol" if sign_check else outcome.verification,
+                getattr(outcome.result, "question_count", None))
         # Modelin kendi bayrağı ayrı tutulur (§7.2 ölçümü için); filtre sonucu rejected_line_count'ta.
         resp.non_math_text_detected = outcome.result.non_math_text_detected
 
@@ -249,7 +250,7 @@ def get_session(code: str):
 @app.put("/api/session/{code}/lines")
 def update_lines(code: str, body: LinesUpdate):
     result = _session_call(session_store.set_lines, code, body.lines, body.input_channel, body.version,
-                           body.reading_id, body.automatic or body.input_channel == "photo")
+                           body.reading_id, body.automatic or body.input_channel == "photo", body.expected_count)
     if isinstance(result, dict):
         log.info("lines session=%s version=%d lines=%d pattern=%s",
                  result["session_code"], result["version"], len(result["lines"]), result["diagnosis"]["pattern"])

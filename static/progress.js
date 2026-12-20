@@ -3,8 +3,10 @@
 (() => {
   const slot = "poimon.progress.v1";
   const dialog = $("progress"), view = $("pgView"), status = $("pgStatus");
-  const titles = {K1:"Paydaları da toplama", K2:"Genişletirken payı değiştirmeme", K3:"Bir bütünü aşan toplamda bütünü unutma"};
-  const labels = {skip:"Değerlendirme dışı", DOGRU:"Doğru", ...titles};
+  const titles = {K1:"Paydaları da toplama", K2:"Genişletirken payı değiştirmeme", K3:"Bir bütünü aşan toplamda bütünü unutma",
+    K4:"Paydaları çıkarma", K5:"Tam kısmı atlama", K6:"Paydayı da çarpma",
+    K7:"Böleni ters çevirmeme", K8:"Bir terimi atlama"};
+  const labels = {skip:"Değerlendirme dışı", DOGRU:"Doğru", YANLIS:"Yanlış", ...titles};
   const bytes = new TextEncoder();
   let vault, epoch = 0, idle, busy = false;
   const random = n => crypto.getRandomValues(new Uint8Array(n));
@@ -209,7 +211,7 @@
     el(log,"summary","Çalışma geçmişi ("+person.history.length+")");
     for (const h of [...person.history].reverse()) {
       const row = el(log,"div","","pgRow");
-      el(row,"p",new Date(h.date).toLocaleString("tr-TR")+" · "+h.rows.map(x=>x.result==="DOGRU"?"Doğru":x.result).join(", "));
+      el(row,"p",new Date(h.date).toLocaleString("tr-TR")+" · "+h.rows.map(x=>x.result==="DOGRU"?"Doğru":x.result==="YANLIS"?"Yanlış":x.result).join(", "));
       if (h.note) el(row,"p",h.note);
       button(row,"Kaydı sil",async () => {
         if (!confirm("Bu çalışma geçmişten silinsin mi?")) return;
@@ -239,11 +241,11 @@
     el(box,"p","Her sorunun sonucunu kontrol edin. Belirsiz ve kapsam dışı sorular varsayılan olarak sayılmaz.");
     const items = s.items.length ? s.items : [{question_expr:s.diagnosis.paper_question || s.question_expr,diagnosis:s.diagnosis,lines:s.lines}];
     const choices = items.map((item,i)=>{
-      const topics = eligible(item.question_expr);
+      const topics = item.diagnosis.arithmetic ? ["YANLIS", ...(item.diagnosis.topics || [])] : eligible(item.question_expr);
       const label = el(box,"label",(item.label || (i+1)+".")+" "+item.lines.join(" "));
       const select = el(label,"select");
       const previous = old?.rows.find(x=>x.index===i);
-      const result = old?.version===s.version ? previous?.result : item.diagnosis.pattern;
+      const result = old?.version===s.version ? previous?.result : (item.diagnosis.candidate || item.diagnosis.pattern);
       for (const code of topics.length ? ["skip","DOGRU",...topics] : ["skip"]) {
         select.add(new Option(labels[code],code,false,code===result));
       }
