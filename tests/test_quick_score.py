@@ -30,7 +30,7 @@ def quick(c, s, card="NONE"):
 
 @pytest.mark.parametrize("lines,expected", [
     ([RIGHT],100), (ERRORS,0), ([RIGHT, RIGHT, ERRORS[0]],67),
-    ([RIGHT]*8 + ERRORS[:2] + [BLANK]*2,80), ([RIGHT]*20,100),
+    ([RIGHT]*8 + ERRORS[:2],80), ([RIGHT]*8 + ERRORS[:2] + [BLANK]*2,None), ([RIGHT]*20,100),
     ([BLANK],None), (["2/4 - 1/4 = 1/4"],None), (["1/3 + 1/4 = 2/7"],None),
     (["1/2 + 1/4 = 1/0"],None),
 ])
@@ -41,7 +41,7 @@ def test_score(client,lines,expected):
 
 
 def test_approved_only_and_edit(client):
-    a = paper(client,"R01",[RIGHT,*ERRORS,BLANK])
+    a = paper(client,"R01",[RIGHT,*ERRORS])
     b = paper(client,"R02",[RIGHT])
     def stats():
         return client.get("/api/stats").json()["analysis"]
@@ -52,7 +52,7 @@ def test_approved_only_and_edit(client):
     assert quick(client,a).status_code == 400
     assert stats()["average"] == 25
     assert quick(client,b).is_success
-    assert stats() == dict(average=62.5,graded=2,correct=2,wrong=3,excluded=1,review=1,
+    assert stats() == dict(average=62.5,graded=2,correct=2,wrong=3,excluded=0,review=0,
                            patterns={"K1":1,"K2":1,"K3":1})
     store.set_lines("R01",[RIGHT],"manual",a["version"])
     assert quick(client,a).status_code == 409

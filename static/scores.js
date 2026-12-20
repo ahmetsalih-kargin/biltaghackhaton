@@ -47,9 +47,13 @@ function renderScore(s, approved) {
   }
   metrics(host, [[s.session_code + (approved ? " · Onaylı" : " · Taslak"),score.points == null ? "—" : score.points + "/100"],
     ["Doğru",score.correct],["Yanlış",score.wrong],["Puan dışı",score.excluded]]);
+  const graded = score.correct + score.wrong;
   scoreNote(host, score.mismatch ? "Seçili soru işlemle uyuşmuyor. Puan için önce soruyu düzeltin." :
+    score.partial ? `${score.total} sorudan ${graded} tanesi puanlandı: ${score.correct} doğru, ${score.wrong} yanlış. ` +
+      `${score.excluded} soru puan dışı olduğu için 100 üzerinden puan verilmez ve sınıf ortalamasına girmez. ` +
+      "Okuma hatasıysa satırları düzeltin; değilse ayrıntılı değerlendirmeyi kullanın." :
     score.points == null ? "Puanlanabilir soru yok. Satırları kontrol edin." :
-    "Doğru sayısı / puanlanan soru sayısı × 100. Belirsiz ve kapsam dışı sorular hesaba katılmaz.");
+    "Doğru sayısı / soru sayısı × 100. Puan yalnızca bütün sorular puanlanabildiğinde verilir.");
   if (s.rejected_line_count) scoreNote(host, s.rejected_line_count+" satır filtrelendi. Onaylamadan önce kontrol edin.");
 }
 
@@ -100,7 +104,8 @@ function renderBatchScores() {
     row.disabled = !it.session;
     row.textContent = (it.code || "Sayfa "+(i+1))+" · "+(score ? (batchApproved(it) ? "Onaylı" : "Taslak")+" · "+
       (score.pending_review ? "Kontrol bekliyor" :
-        (score.points == null ? "Puan yok" : score.points+"/100")+" · "+score.correct+" doğru · "+score.wrong+" yanlış · "+score.excluded+" dışarıda") : BATCH_STATUS[it.state]);
+        (score.partial ? "Kısmi · "+(score.correct+score.wrong)+"/"+score.total+" puanlandı" :
+          score.points == null ? "Puan yok" : score.points+"/100")+" · "+score.correct+" doğru · "+score.wrong+" yanlış · "+score.excluded+" dışarıda") : BATCH_STATUS[it.state]);
     if (flags[i]) row.textContent += " · "+flags[i];
     row.onclick = () => batchOpen(i, filtered);
     host.append(row);

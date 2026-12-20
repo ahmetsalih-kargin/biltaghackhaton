@@ -49,5 +49,7 @@ def compare(key, lines, diagnosis, items):
     status = "agree" if all(row["agree"] for row in rows) else "disagree"
     if verification == "symbol":
         status = "symbol_review"
+    # Motorla aynı kural: puansız (BELIRSIZ) öneri varsa 100 üzerinden puan yok.
+    full = n == len(rows)
     return {"status": status,
-            "points": (2*total+n)//(2*n) if n else None, "rows": rows, "verification": verification}
+            "points": (2*total+n)//(2*n) if n and full else None, "rows": rows, "verification": verification}

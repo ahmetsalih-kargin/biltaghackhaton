@@ -239,6 +239,9 @@ def approve(code: str, version: int, card: str, quick: bool = False, reviewed: b
         if quick:
             if card != "NONE" or s.rationale_outcome or s.approved_version is not None:
                 raise Invalid("Hızlı onay yalnızca gerekçesiz, onaysız puanlar için geçerli.")
+            if score["partial"]:
+                raise Invalid(f"{score['total']} sorudan {score['excluded']} tanesi puanlanamadı; 100 üzerinden puan "
+                              "verilmez. Satırları düzeltin veya ayrıntılı değerlendirmeyi kullanın.")
             if score["points"] is None:
                 raise Invalid("Puanlanabilir soru yok. Satırları kontrol edin.")
         elif s.rationale_outcome is None:

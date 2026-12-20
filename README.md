@@ -14,7 +14,7 @@ Gemini tek çağrıda hem satırları aktarır hem de her soruya 0 veya 100 öne
 
 ## Hızlı değerlendirme
 
-**Çözüm → Kontrol → Sonuçlar** yolunda öğretmen satırları kontrol edip gerekçe seçmeden **Hızlı onayla** düğmesini kullanabilir. Belirsiz, eksik, desteklenmeyen ve seçili soruyla uyuşmayan sonuçlar puan dışıdır. Yalnızca DOGRU ve K1–K3 sonuçları sayılır. Örneğin 8 doğru, 2 yanlış, 2 belirsiz için puan 80/100 olur. Puanlanabilir soru yoksa puan verilmez. Hata türleri olası örüntülerdir. Kişisel yaprak için detaylı inceleme ve gerekçe doğrulaması gerekir.
+**Çözüm → Kontrol → Sonuçlar** yolunda öğretmen satırları kontrol edip gerekçe seçmeden **Hızlı onayla** düğmesini kullanabilir. Belirsiz, eksik, desteklenmeyen ve seçili soruyla uyuşmayan sonuçlar puan dışıdır. Puan yalnızca kâğıttaki bütün sorular DOGRU veya K1–K3 olarak puanlanabildiğinde verilir: 8 doğru, 2 yanlış için 80/100. Puan dışı soru varsa (örneğin 8 doğru, 2 yanlış, 2 belirsiz) 100 üzerinden puan verilmez; ekranda "12 sorudan 10 tanesi puanlandı" yazar, hızlı onay kapanır ve kâğıt sınıf ortalamasına girmez. Puan dışı soruyu paydadan düşmek 1 doğru + 5 desteklenmeyen soruya 100 verirdi; 0 saymak da sistemin okuyamadığı doğru cevabı cezalandırırdı. Okuma hatasıysa öğretmen satırı düzeltir ve puan çıkar; değilse ayrıntılı değerlendirme kullanılır. Hata türleri olası örüntülerdir. Kişisel yaprak için detaylı inceleme ve gerekçe doğrulaması gerekir.
 
 **Sınıf analizi** aynı sunucudaki geçici kodların son onaylı puanlarının aritmetik ortalamasını gösterir. Her öğrenci için farklı kod kullanın. Kod tekrar kullanılırsa önceki kararı değiştirir. Tarama listesinin kendi ortalaması ayrıca gösterilir. Puanlar öğrenci ismi içermez. Farklı sınıfları aynı oturumda karıştırmayın.
 

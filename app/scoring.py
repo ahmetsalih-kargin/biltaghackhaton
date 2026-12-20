@@ -20,9 +20,13 @@ def evaluate(session):
     correct = counts["DOGRU"]
     wrong = sum(errors.values())
     n = correct + wrong
-    return dict(correct=correct, wrong=wrong, excluded=len(diagnoses)-n,
-                patterns=errors, mismatch=mismatch,
-                points=(200*correct+n)//(2*n) if n else None)
+    excluded = len(diagnoses) - n
+    # Puan yalnızca kâğıttaki BÜTÜN sorular puanlanabildiğinde verilir. Puan dışı soru
+    # paydadan düşülürse 1 doğru + 5 desteklenmeyen soru 100 olurdu; 0 sayılırsa da
+    # sistemin okuyamadığı doğru cevap öğrenciden puan götürürdü. İkisi de adil değil.
+    return dict(correct=correct, wrong=wrong, excluded=excluded, total=len(diagnoses),
+                patterns=errors, mismatch=mismatch, partial=bool(n and excluded),
+                points=(200*correct+n)//(2*n) if n and not excluded else None)
 
 
 def summarize(scores):
