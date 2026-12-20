@@ -1,6 +1,6 @@
 # Sahne Demosu ve Yedek Plan (A11)
 
-> ⏳ **Sunum süresi, formatı ve jüri kriterleri henüz açıklanmadı.** Aşağıdaki modüller plan §13'tekilerle aynıdır; süre açıklanınca hangileri kullanılacağı seçilir.
+> **Sunum 3 dakika + 2 dakika soru-cevap (soru-cevap esneyebilir).** Zamanlı akış ve soru-cevap kartları: [`SUNUM_3DK.md`](SUNUM_3DK.md). Aşağıdaki modüller uzun anlatım ve soru-cevapta gösteri içindir. ⏳ Jüri kriterleri henüz açıklanmadı.
 
 ## 1. Demo öncesi kontrol listesi
 
@@ -11,7 +11,7 @@
 | ☐ | Sunucu çalışıyor: `.\start.ps1` (keep-alive 75 sn; telefondan fotoğraf yüklemesi için gerekli) |
 | ☐ | Dizüstünde `http://localhost:8000` açık; sağ üstte **Telefon PIN** görünüyor |
 | ☐ | Dizüstü **telefonun kişisel erişim noktasına** bağlı (bkz. 1.1); telefonda `http://<dizüstü-IP>:8000` açıldı, PIN girildi |
-| ☐ | 1. adımdaki **Soru** listesinde masadaki kâğıdın sorusu seçili (yanlış soruda sonuç BELİRSİZ çıkar; ekran uyarır) |
+| ☐ | Masadaki demo kâğıdı **hatalı (K2)** bir çözüm. Soru fotoğraftan otomatik algılanır; doğru çözülmüş kâğıtta ikinci okuma yapılır ve bekleme uzar |
 | ☐ | Sağ üstte "Görsel okuma hazır" yazıyor (internet ve anahtar tamam) |
 | ☐ | Canlı test geçti: `.venv\Scripts\python demo\canli_test.py --gemini 0` → "kaldı 0" (kota harcamaz) |
 | ☐ | **"Demoyu sıfırla"** yapıldı (sayaç 0; canlı test onayları da sayaca girer) |
@@ -56,7 +56,8 @@ Ahmet'in modülleri için söylenecek cümleler ve kaynaklı rakamlar: [`KONUSMA
 | Fotoğraf okunamadı / kota doldu (429) | Ekran zaten elle girişe yönlendirir. "Bu yüzden elle giriş her zaman açık" deyip satırı elle yazın. |
 | Telefon sunucuya bağlanamıyor (kırmızı bant) | Demoya dizüstünde `localhost` üzerinden devam edin. |
 | Telefon PIN istiyor | Dizüstü ekranının sağ üstündeki PIN'i girin. |
-| Sonuç BELİRSİZ ve "Satırdaki işlem … seçili soru …" uyarısı | Soru listesi kâğıtla uyuşmuyor. Uyarıdaki **"Soruyu … yap"** düğmesine basın: okunan satırlar korunur, fotoğraf yeniden çekilmez. |
+| Sonuçta "öğretmen kontrolü" isteniyor | Gemini önerisi ile kural motoru uyuşmadı ya da tam puan adayı. Fotoğrafla karşılaştırın, kontrol kutusunu işaretleyip onaylayın. "Tam bu durumda öğretmen kontrolü zorunlu" deyin. |
+| Elle girişte "Satırdaki işlem … seçili soru …" uyarısı | Elle girişte seçili soru kâğıtla uyuşmuyor. Uyarıdaki **"Soruyu … yap"** düğmesine basın. |
 | iPhone'da "Konum bilgisi içerebilen görsel…" (400) | 36b2255 ile düzeldi (Safari'nin eklediği Exif bloğu gönderilmeden silinir). Yine görülürse sayfayı yenileyin; eski `app.js` önbellekte kalmış olabilir. |
 | Uygulama tamamen açılmıyor | Yedek videoyu açın; `demo/pdf/` içindeki basılı örnekleri gösterin. |
 | Sunucu yeniden başlatıldı | Oturumlar bellekteydi, sıfırlanır: çözümü yeniden alın. Telefon PIN'i tekrar sorar (güvenlik için her açılışta yeni bağlantı anahtarı üretilir; PIN `.env`'de sabit). |

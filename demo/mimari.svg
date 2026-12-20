@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" font-family="'DM Sans','Segoe UI',Arial,sans-serif" role="img" aria-label="Poimon mimarisi: model okur, kurallar hesaplar, öğretmen karar verir">
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" font-family="'DM Sans','Segoe UI',Arial,sans-serif" role="img" aria-label="Poimon mimarisi: yapay zekâ okur ve önerir, kurallar hesaplar, öğretmen karar verir">
 <title>Poimon nasıl çalışır?</title>
 <defs><marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#201D50"/></marker></defs>
 <rect width="1600" height="900" fill="#FAF9F4"/>
 <text x="61" y="92" font-size="44" font-weight="700" fill="#201D50">Poimon nasıl çalışır?</text>
-<text x="61" y="140" font-size="26" fill="#5B5878">Model okur. Kurallar hesaplar. <tspan fill="#007E61" font-weight="700">Öğretmen karar verir.</tspan></text>
+<text x="61" y="140" font-size="26" fill="#5B5878">Yapay zekâ okur ve önerir. Kurallar hesaplar. <tspan fill="#007E61" font-weight="700">Öğretmen karar verir.</tspan></text>
 <rect x="1010" y="114" width="22" height="22" rx="6" fill="#5143DB"/><text x="1042" y="132" font-size="19" fill="#201D50">Yapay zekâ</text>
 <rect x="1200" y="114" width="22" height="22" rx="6" fill="#201D50"/><text x="1232" y="132" font-size="19" fill="#201D50">Kurallar</text>
 <rect x="1390" y="114" width="22" height="22" rx="6" fill="#007E61"/><text x="1422" y="132" font-size="19" fill="#201D50">Öğretmen</text>
@@ -29,9 +29,9 @@
 <rect x="673" y="250" width="262" height="38" rx="18" fill="#5143DB"/>
 <rect x="673" y="270" width="262" height="18" fill="#5143DB"/>
 <text x="691" y="276" font-size="14" font-weight="700" letter-spacing="1.2" fill="#FFFFFF">3 · YAPAY ZEKÂ</text>
-<text x="691" y="326" font-size="23" font-weight="700" fill="#201D50">Gemini satırı okur</text>
-<text x="691" y="360" font-size="17" fill="#5B5878">Yalnızca okur, JSON şema;</text>
-<text x="691" y="385" font-size="17" fill="#5B5878">karar vermez</text>
+<text x="691" y="326" font-size="23" font-weight="700" fill="#201D50">Gemini okur, önerir</text>
+<text x="691" y="360" font-size="17" fill="#5B5878">Satırları aktarır ve puan</text>
+<text x="691" y="385" font-size="17" fill="#5B5878">önerir; karar vermez</text>
 </g>
 <line x1="939" y1="336.0" x2="973" y2="336.0" stroke="#201D50" stroke-width="3" marker-end="url(#ok)"/>
 <g><rect x="979" y="250" width="262" height="172" rx="18" fill="#FFFFFF" stroke="#201D50" stroke-width="3"/>
@@ -57,17 +57,17 @@
 <rect x="61" y="540" width="262" height="18" fill="#201D50"/>
 <text x="79" y="546" font-size="14" font-weight="700" letter-spacing="1.2" fill="#FFFFFF">6 · KURAL · DETERMİNİSTİK</text>
 <text x="79" y="596" font-size="23" font-weight="700" fill="#201D50">Kural motoru</text>
-<text x="79" y="630" font-size="17" fill="#5B5878">Fraction ile hesap:</text>
-<text x="79" y="655" font-size="17" fill="#5B5878">K1 · K2 · K3 · Doğru · Belirsiz</text>
+<text x="79" y="630" font-size="17" fill="#5B5878">Fraction ile hesap; öneriyle</text>
+<text x="79" y="655" font-size="17" fill="#5B5878">uyuşmazsa kontrol zorunlu</text>
 </g>
 <line x1="327" y1="606.0" x2="361" y2="606.0" stroke="#201D50" stroke-width="3" marker-end="url(#ok)"/>
 <g><rect x="367" y="520" width="262" height="172" rx="18" fill="#EAF8F2" stroke="#007E61" stroke-width="3"/>
 <rect x="367" y="520" width="262" height="38" rx="18" fill="#007E61"/>
 <rect x="367" y="540" width="262" height="18" fill="#007E61"/>
 <text x="385" y="546" font-size="14" font-weight="700" letter-spacing="1.2" fill="#FFFFFF">7 · ÖĞRETMEN</text>
-<text x="385" y="596" font-size="23" font-weight="700" fill="#201D50">Sözlü gerekçe</text>
-<text x="385" y="630" font-size="17" fill="#5B5878">Öğretmen sorar, öğrencinin</text>
-<text x="385" y="655" font-size="17" fill="#5B5878">cevabına göre seçer</text>
+<text x="385" y="596" font-size="23" font-weight="700" fill="#201D50">Hızlı ya da detaylı</text>
+<text x="385" y="630" font-size="17" fill="#5B5878">Hızlı onay veya isteğe</text>
+<text x="385" y="655" font-size="17" fill="#5B5878">bağlı sözlü gerekçe</text>
 </g>
 <line x1="633" y1="606.0" x2="667" y2="606.0" stroke="#201D50" stroke-width="3" marker-end="url(#ok)"/>
 <g><rect x="673" y="520" width="262" height="172" rx="18" fill="#EAF8F2" stroke="#007E61" stroke-width="3"/>
@@ -96,7 +96,7 @@
 <text x="1303" y="630" font-size="17" fill="#5B5878">Kesir şeritleri, öğretmen</text>
 <text x="1303" y="655" font-size="17" fill="#5B5878">anahtarı, tahta modu</text>
 </g>
-<rect x="61.0" y="770" width="476.6666666666667" height="64" rx="14" fill="#FFFFFF" stroke="#B1AFFF" stroke-width="2"/><circle cx="91.0" cy="802" r="9" fill="#63E6BB"/><text x="113.0" y="809" font-size="19" fill="#201D50">Ham görsel diske ve günlüğe yazılmaz</text>
+<rect x="61.0" y="770" width="476.6666666666667" height="64" rx="14" fill="#FFFFFF" stroke="#B1AFFF" stroke-width="2"/><circle cx="91.0" cy="802" r="9" fill="#63E6BB"/><text x="113.0" y="809" font-size="19" fill="#201D50">Ham görsel ve öğrenci ismi sunucuda tutulmaz</text>
 <rect x="561.6666666666667" y="770" width="476.6666666666667" height="64" rx="14" fill="#FFFFFF" stroke="#B1AFFF" stroke-width="2"/><circle cx="591.6666666666667" cy="802" r="9" fill="#63E6BB"/><text x="613.6666666666667" y="809" font-size="19" fill="#201D50">İnternet yoksa: elle giriş + soru bankası</text>
 <rect x="1062.3333333333335" y="770" width="476.6666666666667" height="64" rx="14" fill="#FFFFFF" stroke="#B1AFFF" stroke-width="2"/><circle cx="1092.3333333333335" cy="802" r="9" fill="#63E6BB"/><text x="1114.3333333333335" y="809" font-size="19" fill="#201D50">Telefon erişimi PIN&#x27;li, yalnızca özel ağda</text>
 </svg>

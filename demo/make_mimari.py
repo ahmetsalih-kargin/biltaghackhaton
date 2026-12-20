@@ -28,13 +28,13 @@ ROLE = {  # renk, etiket, açık zemin
 ROW1 = [
     ("giris", "Öğrenci kâğıdı", ["Cihazsız, kâğıt üzerinde", "kesir toplama çözümü"]),
     ("giris", "Fotoğraf / elle giriş", ["Tarayıcıda küçültülür,", "üstveri (Exif) silinir"]),
-    ("yz", "Gemini satırı okur", ["Yalnızca okur, JSON şema;", "karar vermez"]),
+    ("yz", "Gemini okur, önerir", ["Satırları aktarır ve puan", "önerir; karar vermez"]),
     ("kural", "Güvenlik filtresi", ["İşlem dışı yazı ve kenar", "notu satıra girmez"]),
     ("ogretmen", "Öğretmen denetler", ["Satırı düzeltirse sürüm +1,", "eski onay düşer"]),
 ]
 ROW2 = [
-    ("kural", "Kural motoru", ["Fraction ile hesap:", "K1 · K2 · K3 · Doğru · Belirsiz"]),
-    ("ogretmen", "Sözlü gerekçe", ["Öğretmen sorar, öğrencinin", "cevabına göre seçer"]),
+    ("kural", "Kural motoru", ["Fraction ile hesap; öneriyle", "uyuşmazsa kontrol zorunlu"]),
+    ("ogretmen", "Hızlı ya da detaylı", ["Hızlı onay veya isteğe", "bağlı sözlü gerekçe"]),
     ("ogretmen", "Öğretmen onayı", ["Son söz öğretmenin;", "eski sürüm → reddedilir"]),
     ("yz", "Üret → Doğrula", ["Gemini alıştırma önerir,", "kurallar eler, cevabı hesaplar"]),
     ("cikti", "A4 çalışma yaprağı", ["Kesir şeritleri, öğretmen", "anahtarı, tahta modu"]),
@@ -65,13 +65,13 @@ def arrow(x1: float, y1: float, x2: float, y2: float) -> str:
 
 def build() -> str:
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
-             f'font-family="{FONT}" role="img" aria-label="Poimon mimarisi: model okur, kurallar hesaplar, öğretmen karar verir">',
+             f'font-family="{FONT}" role="img" aria-label="Poimon mimarisi: yapay zekâ okur ve önerir, kurallar hesaplar, öğretmen karar verir">',
              '<title>Poimon nasıl çalışır?</title>',
              f'<defs><marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
              f'orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="{INK}"/></marker></defs>',
              f'<rect width="{W}" height="{H}" fill="{KAGIT}"/>',
              f'<text x="{X0}" y="92" font-size="44" font-weight="700" fill="{INK}">Poimon nasıl çalışır?</text>',
-             f'<text x="{X0}" y="140" font-size="26" fill="{SOLUK}">Model okur. Kurallar hesaplar. '
+             f'<text x="{X0}" y="140" font-size="26" fill="{SOLUK}">Yapay zekâ okur ve önerir. Kurallar hesaplar. '
              f'<tspan fill="{YESIL}" font-weight="700">Öğretmen karar verir.</tspan></text>']
     # Lejant
     lx = 1010
@@ -100,7 +100,7 @@ def build() -> str:
         if i < len(ROW2) - 1:
             parts.append(arrow(x + BOX_W + 4, Y2 + BOX_H / 2, x + BOX_W + GAP - 6, Y2 + BOX_H / 2))
     # Alt bant: doğrulanmış güvenceler
-    facts = ["Ham görsel diske ve günlüğe yazılmaz",
+    facts = ["Ham görsel ve öğrenci ismi sunucuda tutulmaz",
              "İnternet yoksa: elle giriş + soru bankası",
              "Telefon erişimi PIN'li, yalnızca özel ağda"]
     fy, fw = 770, (W - 2 * X0 - 2 * 24) / 3

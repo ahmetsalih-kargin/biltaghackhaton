@@ -1,29 +1,29 @@
 # Ahmet'in Konuşma Notları (M2, M3, M4, M5, M7)
 
-> ⏳ **Sunum süresi, formatı ve jüri kriterleri henüz açıklanmadı.** Süreler plan §13.1'deki prova hedefleridir. Süre açıklanınca modül seçimi DEMO.md §2'ye göre yapılır.
+> **Sunum 3 dakika + 2 dakika soru-cevap.** Asıl akış ve soru-cevap kartları: [`SUNUM_3DK.md`](SUNUM_3DK.md). Bu dosyadaki modüller uzun anlatım ve soru-cevap süresi uzarsa yapılacak gösteriler içindir.
 >
 > **Kural (plan §15):** Yalnızca ölçülmüş rakam söylenir. Her rakamın kaynağı aşağıda yazılı. Koşulsuz iddia yok ("%100", "hiç", "sıfır kalıntı" denmez).
 
-Ana cümle (her modülde tekrar edilebilir): **"Model okur. Kurallar hesaplar. Öğretmen karar verir."**
+Ana cümle (her modülde tekrar edilebilir): **"Yapay zekâ okur ve önerir. Kurallar hesaplar. Öğretmen karar verir."**
 
 ---
 
 ## M2 — Canlı okuma (~30–45 sn)
 
-**Önce:** 1. adımda **Soru** listesinde masadaki kâğıdın sorusu seçili mi? (ör. `1/2 + 1/4`)
+**Önce:** Fotoğrafta soru kâğıttan otomatik algılanır; soru seçmek gerekmez. Doğru çözülmüş kâğıt yerine hatalı (ör. K2) kâğıt kullanın: tam puan adayında ikinci okuma yapılır ve bekleme uzar.
 
-**Ekranda:** Telefonda **Fotoğraf çek** → kâğıt. Okuma birkaç saniye sürer; beklerken konuş.
+**Ekranda:** Telefonda **Poimon AI · Fotoğraf çek veya seç** → kâğıt. Okuma birkaç saniye sürer; beklerken konuş.
 
 **Söylenecek:**
 - "Öğretmen tek telefonla kâğıdın fotoğrafını çekiyor. Fotoğraf telefonda küçültülüyor, konum gibi üstveriler gönderilmeden siliniyor."
-- "Model yalnızca satırları okuyor. Doğru mu yanlış mı, buna model karar vermiyor."
+- "Gemini satırları okuyor ve bir öneri veriyor. Kararı vermiyor: kararı kural motoru veriyor, ikisi uyuşmazsa öğretmen kontrolü zorunlu."
 - (Satır gelince) "Fotoğraf ve okunan satır yan yana. Öğretmen ikisini karşılaştırıyor."
 - (Sonuç gelince) "Hesabı kural motoru yaptı: Python'un `Fraction` kesir aritmetiği. Burada 'paydayı değiştirirken payı sabit tutma' örüntüsü olabilir diyor; teşhis değil, öğretmene bir soru."
 
 **Ters giderse:**
 | Durum | Söylenecek / yapılacak |
 | :--- | :--- |
-| "Satırdaki işlem … seçili soru …" uyarısı | "Soru listesi kâğıtla uyuşmuyor; sistem bunu fark edip söylüyor." → **Soruyu … yap** düğmesi. Fotoğraf yeniden çekilmez. |
+| İki değerlendirme farklı (öğretmen kontrolü istendi) | "Tam bu durumda öğretmen kontrolü zorunlu oluyor." Fotoğrafla karşılaştırıp kontrol kutusunu işaretleyin. |
 | Okuma uzun sürüyor | "Mobil veride okuma daha uzun sürebiliyor." (19 Aralık telefon denemesi: ~13 sn) |
 | Okunamadı / kota | "Bu yüzden elle giriş her zaman açık." → satırı elle yaz. |
 
@@ -44,7 +44,7 @@ Ana cümle (her modülde tekrar edilebilir): **"Model okur. Kurallar hesaplar. �
 
 ## M4 — Üret → Doğrula (~20–30 sn)
 
-**Ekranda:** Gerekçe **"Aynı kuralı tekrarladı"** → K2 → **Onayla** → **Alıştırma öner**.
+**Ekranda:** **Sonuçları gör →** → **Detaylı incele** → **Karara geç →** → gerekçe **"Aynı kuralı tekrarladı"** → K2 → **Onayla** → **Alıştırma öner**.
 
 **Söylenecek:**
 - "Yapay zekâ bu öğrenciye yeni alıştırmalar öneriyor. Ama her öneri kurallardan geçiyor: kesir sade mi, paydalar uyumlu mu, sayılar 12'yi geçmiyor mu, kartın hedefine uyuyor mu."
@@ -80,14 +80,6 @@ Ana cümle (her modülde tekrar edilebilir): **"Model okur. Kurallar hesaplar. �
 
 ---
 
-## Soru gelirse: ölçülmüş rakamlar
+## Soru gelirse
 
-| Soru | Cevap | Kaynak |
-| :--- | :--- | :--- |
-| Okuma ne kadar doğru? | Net kâğıtlarda 12 işlemin 11'i eksiksiz aktarıldı. Zor kâğıtlarda 10'da 5. 30 kâğıtta 21/30. | `eval/summary.md` (R11) |
-| Yanlış okursa ne olur? | 30 kâğıdın 9'unda öğretmene farklı bir işlem ulaştı. Bu yüzden fotoğraf ve satır yan yana; öğretmen onayı zorunlu. | `eval/summary.md` |
-| Ne kadar hızlı? | 30 kâğıtta ortanca model çağrısı 1,79 sn (fotoğraf çekimi ve karar hariç). Telefonla mobil veride bir denemede ~13 sn. | `eval/summary.md`; 19 Aralık telefon denemesi |
-| Fotoğraf nereye gidiyor? | Ham görsel diske ve günlüğe yazılmıyor; ölçümde diskte görsel kalıntısı bulunmadı (ölçülen konumlarda). Ücretsiz katmanda Google'a gidiyor; bu yüzden yalnızca kurmaca, isimsiz kâğıt kullanıyoruz. | `eval/artifact_report.txt` (R12) |
-| Konum bilgisi? | Tarayıcıdan geçen 33 yüklemenin hiçbirinde EXIF/GPS yoktu; etiketli görseli sunucu reddediyor. | `eval/exif_report.txt` (R13) |
-| Başkası bağlanabilir mi? | Telefon PIN'li; port yalnızca özel ağda açık; PIN'siz istekler reddediliyor. | README "Yerel ağ güvenliği" |
-| Fotoğraf/elle giriş süre karşılaştırması? | **Henüz ölçülmedi.** ("Ölçmedik" demek doğru cevap.) | `eval/summary.md` |
+Soru-cevap kartları, kaynaklı rakamlarla birlikte tek yerde: [`SUNUM_3DK.md`](SUNUM_3DK.md#soru-cevap-kartları). Rakamlardaki R11 ölçümü **eski Gemini talimatıyla ve ikinci okuma yokken** yapıldı. Yeni talimatla yapılan ölçümün dosyası depoya eklenince kartlar güncellenecek.
